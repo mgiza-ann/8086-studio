@@ -38,6 +38,7 @@ export const App: React.FC = () => {
     reset,
     clearCode,
     validate,
+    assemble,
     editMemoryByte,
     clearConsole,
     setSpeed,
@@ -86,6 +87,7 @@ export const App: React.FC = () => {
             theme={theme}
             errorMessage={snapshot.errorMessage}
             onCodeChange={setCode}
+            onAssemble={assemble}
             onRun={run}
             onPause={pause}
             onStepForward={stepForward}
@@ -122,6 +124,7 @@ export const App: React.FC = () => {
             theme={theme}
             errorMessage={snapshot.errorMessage}
             onCodeChange={setCode}
+            onAssemble={assemble}
             onRun={run}
             onPause={pause}
             onStepForward={stepForward}

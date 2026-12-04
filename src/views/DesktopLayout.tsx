@@ -1,7 +1,8 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * View: DesktopLayout - 5-Section Educational Architecture
- * 1. Barra de herramientas | 2. Editor Assembly | 3. Procesador | 4. Memoria y Pila | 5. Resultados y Depuración
+ * View: DesktopLayout - EMU8086 + 8086 Studio Hybrid Layout
+ * 1. Barra de herramientas | 2. Código Máquina + Editor Assembly (2 columnas sincronizadas)
+ * 3. Procesador (Registros + FLAGS) | 4. Memoria y Pila | 5. Consola de Resultados y Seguimiento
  */
 
 import React from 'react';
@@ -14,6 +15,7 @@ import { Instruction } from '../models/Instruction';
 import { ParseError } from '../core/Parser';
 import { ConsoleLogEntry } from '../controllers/SimulatorController';
 import { AsmEditor } from '../components/editor/AsmEditor';
+import { MachineCodeListingPanel } from '../components/machinecode/MachineCodeListingPanel';
 import { RegisterPanel } from '../components/registers/RegisterPanel';
 import { FlagsPanel } from '../components/flags/FlagsPanel';
 import { MemoryPanel } from '../components/memory/MemoryPanel';
@@ -40,6 +42,7 @@ interface DesktopLayoutProps {
   theme: 'dark' | 'light';
   errorMessage?: string;
   onCodeChange: (newCode: string) => void;
+  onAssemble: () => void;
   onRun: () => void;
   onPause: () => void;
   onStepForward: () => void;
@@ -76,6 +79,7 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
   theme,
   errorMessage,
   onCodeChange,
+  onAssemble,
   onRun,
   onPause,
   onStepForward,
@@ -93,11 +97,12 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
 }) => {
   return (
     <div className="max-w-7xl mx-auto p-3 sm:p-4 flex flex-col gap-3.5">
-      {/* SECTION 1: Barra de herramientas */}
+      {/* SECTION 1: Barra superior de herramientas */}
       <ControlToolbar
         status={status}
         speedMs={speedMs}
         errorMessage={errorMessage}
+        onAssemble={onAssemble}
         onRun={onRun}
         onPause={onPause}
         onStepForward={onStepForward}
@@ -108,27 +113,52 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
         onSpeedChange={onSpeedChange}
       />
 
-      {/* TOP WORKSPACE: Section 2 (Editor Assembly) + Section 3 (Procesador) */}
-      <div className="grid grid-cols-12 gap-3.5 items-start">
-        {/* SECTION 2: Editor Assembly (left 7 cols) */}
-        <div className="col-span-12 lg:col-span-7 flex flex-col gap-3.5">
-          <div className="h-[460px]">
-            <AsmEditor
-              code={code}
-              executedLine={executedLine}
-              nextLine={nextLine}
-              nextInstructionText={nextInstructionText}
-              lastStep={lastStep}
-              validationErrors={validationErrors}
-              theme={theme}
-              isMobile={false}
-              onCodeChange={onCodeChange}
-              onOpenExamples={onOpenExamples}
-              onClear={onClearCode}
-            />
-          </div>
+      {/* SECTION 2: Ventana Dual estilo EMU8086 (Izquierda: Código Máquina + Desensamblador | Derecha: Editor Assembly) */}
+      <div className="grid grid-cols-12 gap-3.5 items-stretch">
+        {/* Left Window (5 cols): Machine Code Listing & Disassembler (EMU8086 style) */}
+        <div className="col-span-12 lg:col-span-5 h-[460px]">
+          <MachineCodeListingPanel
+            instructions={instructions}
+            csSegment={registers.get('CS')}
+            executedLine={executedLine}
+            nextLine={nextLine}
+            validationErrors={validationErrors}
+          />
+        </div>
 
-          {/* SECTION 5: Resultados y Depuración (Código Máquina, Consola/Errores, Seguimiento) */}
+        {/* Right Window (7 cols): Assembly Editor with Synchronized Line Highlighting */}
+        <div className="col-span-12 lg:col-span-7 h-[460px]">
+          <AsmEditor
+            code={code}
+            executedLine={executedLine}
+            nextLine={nextLine}
+            nextInstructionText={nextInstructionText}
+            lastStep={lastStep}
+            validationErrors={validationErrors}
+            theme={theme}
+            isMobile={false}
+            onCodeChange={onCodeChange}
+            onOpenExamples={onOpenExamples}
+            onClear={onClearCode}
+          />
+        </div>
+      </div>
+
+      {/* SECTION 3: Procesador (Registros + FLAGS) */}
+      <div className="grid grid-cols-12 gap-3.5 items-start">
+        <div className="col-span-12 xl:col-span-7">
+          <RegisterPanel
+            registers={registers}
+            radix={radix}
+            onRadixChange={onRadixChange}
+          />
+        </div>
+        <div className="col-span-12 xl:col-span-5 flex flex-col gap-3.5">
+          <FlagsPanel
+            flags={flags}
+            recentFlagDeltas={lastStep?.affectedFlags}
+          />
+          {/* SECTION 5: Consola de Resultados y Seguimiento */}
           <ResultsDebugPanel
             instructions={instructions}
             csSegment={registers.get('CS')}
@@ -141,20 +171,6 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
             runtimeError={errorMessage}
             onClearConsole={onClearConsole}
             onOpenComparison={onOpenComparison}
-          />
-        </div>
-
-        {/* SECTION 3: Procesador (Registros + FLAGS) (right 5 cols) */}
-        <div className="col-span-12 lg:col-span-5 flex flex-col gap-3.5">
-          <RegisterPanel
-            registers={registers}
-            radix={radix}
-            onRadixChange={onRadixChange}
-          />
-
-          <FlagsPanel
-            flags={flags}
-            recentFlagDeltas={lastStep?.affectedFlags}
           />
         </div>
       </div>

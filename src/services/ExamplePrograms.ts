@@ -14,6 +14,29 @@ export interface ExampleProgram {
 
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
+    id: 'emu8086-ejemplo1',
+    title: '0. EMU8086 Clásico — ORG 100H, Suma 8-bit y RET',
+    category: 'Aritmética',
+    description: 'Ejemplo clásico estilo EMU8086 (.COM en ORG 100H). Ideal para observar la traducción exacta a código máquina (B0 05, B3 0A, 00 C3, C3) y el desensamblado sincronizado.',
+    learningObjectives: [
+      'Comprender la directiva ORG 100H y el registro IP inicial en 0100H',
+      'Observar el código máquina HEX/BIN y su desensamblado byte a byte',
+      'Verificar la suma en 8 bits: AL (05H) + BL (0AH) = BL (0FH = 15)',
+      'Finalizar un programa .COM con la instrucción RET'
+    ],
+    code: `name "ejemplo1"
+
+org 100h
+
+mov al, 5       ; bin=00000101b (Código máquina: B0 05)
+mov bl, 0Ah     ; hex=0Ah = 10 dec (Código máquina: B3 0A)
+
+add bl, al      ; 5 + 10 = 15 = 0Fh (Código máquina: 00 C3)
+
+ret             ; Fin de programa .COM (Código máquina: C3)
+`
+  },
+  {
     id: 'add-two-numbers',
     title: '1. Suma de dos números (8 y 16 bits)',
     category: 'Aritmética',

@@ -115,6 +115,38 @@ export class SimulatorController {
     };
   }
 
+  /**
+   * Explicitly assembles source code into Intel 8086 machine code, loads bytes into CS:IP,
+   * resets IP to start of program, and logs assembly metrics in the console.
+   */
+  public assembleCode(code: string): { success: boolean; errors: ParseError[] } {
+    this.pause();
+    this.currentCode = code;
+    this.lastExecutedStep = null;
+    const res = this.cpu.loadProgram(code);
+    this.validationErrors = res.errors;
+
+    if (res.success) {
+      const instructions = this.cpu.getInstructions();
+      const totalBytes = instructions.reduce((sum, i) => sum + i.machineCode.length, 0);
+      const startIP = instructions.length > 0 ? instructions[0].byteOffset : 0;
+      const cs = this.cpu.registers.get('CS');
+      const startPhys = ((cs << 4) + startIP) & 0xFFFFF;
+      this.pushLog(
+        'success',
+        `Ensamblado completado: ${instructions.length} instrucción(es), ${totalBytes} bytes generados.`,
+        `Código máquina cargado en ${toHex(cs, 4, false)}:${toHex(startIP, 4, false)} (Física ${formatPhysicalAddress(startPhys)}).`
+      );
+    } else {
+      for (const err of res.errors) {
+        this.pushLog('error', `Error de ensamblado (Línea ${err.line}): ${err.message}`, undefined, err.line);
+      }
+    }
+
+    this.notify();
+    return res;
+  }
+
   public loadCode(code: string, silent: boolean = true): { success: boolean; errors: ParseError[] } {
     this.pause();
     this.currentCode = code;

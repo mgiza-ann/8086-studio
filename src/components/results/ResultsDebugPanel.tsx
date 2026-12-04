@@ -51,7 +51,7 @@ export const ResultsDebugPanel: React.FC<ResultsDebugPanelProps> = ({
   onClearConsole,
   onOpenComparison,
 }) => {
-  const [activeTab, setActiveTab] = useState<'machine-code' | 'console' | 'history'>('machine-code');
+  const [activeTab, setActiveTab] = useState<'console' | 'history' | 'machine-code'>('console');
 
   // Auto-switch to Console tab when compilation or runtime errors occur
   useEffect(() => {

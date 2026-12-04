@@ -16,12 +16,14 @@ import {
   Gauge,
   AlertTriangle,
   StopCircle,
+  Cpu,
 } from 'lucide-react';
 
 interface ControlToolbarProps {
   status: ExecutionStatus;
   speedMs: number;
   errorMessage?: string;
+  onAssemble: () => void;
   onRun: () => void;
   onPause: () => void;
   onStepForward: () => void;
@@ -36,6 +38,7 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
   status,
   speedMs,
   errorMessage,
+  onAssemble,
   onRun,
   onPause,
   onStepForward,
@@ -51,6 +54,15 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5 font-sans">
       {/* Primary Execution Buttons */}
       <div className="flex items-center gap-1.5 flex-wrap">
+        <button
+          onClick={onAssemble}
+          disabled={isRunning}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-black font-bold text-xs shadow-sm transition-colors active:scale-95"
+          title="Ensamblar código Assembly a código máquina Intel 8086 y cargar en CS:IP"
+        >
+          <Cpu className="w-3.5 h-3.5" />
+          <span>Ensamblar</span>
+        </button>
         {!isRunning ? (
           <button
             onClick={onRun}

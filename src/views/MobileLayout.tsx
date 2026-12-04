@@ -1,6 +1,6 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * View: MobileLayout - 5-Section Responsive Tabbed Layout for Smartphones & Tablets
+ * View: MobileLayout - Responsive EMU8086 + 8086 Studio Tabbed Layout for Smartphones & Tablets
  */
 
 import React, { useState } from 'react';
@@ -13,12 +13,13 @@ import { Instruction } from '../models/Instruction';
 import { ParseError } from '../core/Parser';
 import { ConsoleLogEntry } from '../controllers/SimulatorController';
 import { AsmEditor } from '../components/editor/AsmEditor';
+import { MachineCodeListingPanel } from '../components/machinecode/MachineCodeListingPanel';
 import { RegisterPanel } from '../components/registers/RegisterPanel';
 import { FlagsPanel } from '../components/flags/FlagsPanel';
 import { MemoryPanel } from '../components/memory/MemoryPanel';
 import { ResultsDebugPanel } from '../components/results/ResultsDebugPanel';
 import { ControlToolbar } from '../components/controls/ControlToolbar';
-import { Code2, Cpu, Database, Terminal } from 'lucide-react';
+import { Code2, Binary, Cpu, Database, Terminal } from 'lucide-react';
 
 interface MobileLayoutProps {
   code: string;
@@ -40,6 +41,7 @@ interface MobileLayoutProps {
   theme: 'dark' | 'light';
   errorMessage?: string;
   onCodeChange: (newCode: string) => void;
+  onAssemble: () => void;
   onRun: () => void;
   onPause: () => void;
   onStepForward: () => void;
@@ -76,6 +78,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   theme,
   errorMessage,
   onCodeChange,
+  onAssemble,
   onRun,
   onPause,
   onStepForward,
@@ -91,7 +94,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   onOpenExamples,
   onOpenComparison,
 }) => {
-  const [mobileTab, setMobileTab] = useState<'editor' | 'processor' | 'memory' | 'results'>('editor');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'machine' | 'processor' | 'memory' | 'results'>('editor');
   const errorCount = validationErrors.length + (errorMessage ? 1 : 0);
 
   return (
@@ -102,6 +105,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           status={status}
           speedMs={speedMs}
           errorMessage={errorMessage}
+          onAssemble={onAssemble}
           onRun={onRun}
           onPause={onPause}
           onStepForward={onStepForward}
@@ -115,7 +119,6 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
 
       {/* Active Section Content */}
       <div className="w-full flex flex-col gap-3">
-        {/* SECTION 2: Editor Assembly */}
         {mobileTab === 'editor' && (
           <div className="h-[440px]">
             <AsmEditor
@@ -134,7 +137,18 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           </div>
         )}
 
-        {/* SECTION 3: Procesador (Registros + FLAGS) */}
+        {mobileTab === 'machine' && (
+          <div className="min-h-[420px]">
+            <MachineCodeListingPanel
+              instructions={instructions}
+              csSegment={registers.get('CS')}
+              executedLine={executedLine}
+              nextLine={nextLine}
+              validationErrors={validationErrors}
+            />
+          </div>
+        )}
+
         {mobileTab === 'processor' && (
           <>
             <RegisterPanel
@@ -149,7 +163,6 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           </>
         )}
 
-        {/* SECTION 4: Memoria y Pila */}
         {mobileTab === 'memory' && (
           <MemoryPanel
             memory={memory}
@@ -159,7 +172,6 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           />
         )}
 
-        {/* SECTION 5: Resultados y Depuración */}
         {mobileTab === 'results' && (
           <ResultsDebugPanel
             instructions={instructions}
@@ -190,13 +202,23 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
         </button>
 
         <button
+          onClick={() => setMobileTab('machine')}
+          className={`flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
+            mobileTab === 'machine' ? 'text-amber-500 font-bold' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <Binary className="w-4 h-4" />
+          <span>Cód. Máq</span>
+        </button>
+
+        <button
           onClick={() => setMobileTab('processor')}
           className={`flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
             mobileTab === 'processor' ? 'text-cyan-500 font-bold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <Cpu className="w-4 h-4" />
-          <span>Procesador</span>
+          <span>CPU</span>
         </button>
 
         <button
@@ -216,7 +238,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           }`}
         >
           <Terminal className="w-4 h-4" />
-          <span>Resultados</span>
+          <span>Consola</span>
           {errorCount > 0 && (
             <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
               {errorCount}

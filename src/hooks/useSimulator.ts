@@ -78,6 +78,10 @@ export function useSimulator() {
     return controller.validateCode(code);
   };
 
+  const handleAssemble = () => {
+    return controller.assembleCode(code);
+  };
+
   const handleEditMemoryByte = (physicalAddress: number, value: number) => {
     controller.editMemoryByte(physicalAddress, value);
   };
@@ -130,6 +134,7 @@ export function useSimulator() {
     reset: handleReset,
     clearCode: handleClearCode,
     validate: handleValidate,
+    assemble: handleAssemble,
     editMemoryByte: handleEditMemoryByte,
     clearConsole: handleClearConsole,
     setSpeed: handleSpeedChange,

@@ -8,6 +8,7 @@ import { Flags } from '../models/Flags';
 import { Memory } from '../models/Memory';
 import { Parser } from '../core/Parser';
 import { CPU } from '../core/CPU';
+import { Disassembler } from '../core/Disassembler';
 
 describe('FLAGS Initialization & Binary Format', () => {
   it('initializes FLAGS to 0002H (bit 1 reserved = 1, not F202H)', () => {
@@ -156,5 +157,31 @@ ret
 
     cpu.step(); // ret (program termination)
     expect(cpu.getStatus()).toBe('halted');
+  });
+});
+
+describe('Intel 8086 Disassembler (Round-Trip Byte Decoding)', () => {
+  it('disassembles raw machine code bytes with accurate byte-level annotations', () => {
+    const d1 = Disassembler.disassembleOne([0xB0, 0x05], 0x0100);
+    expect(d1.mnemonic).toBe('MOV AL, 05H');
+    expect(d1.annotations.length).toBe(2);
+    expect(d1.annotations[0].role).toBe('Opcode');
+    expect(d1.annotations[1].role).toBe('Inmediato');
+
+    const d2 = Disassembler.disassembleOne([0xB3, 0x0A], 0x0102);
+    expect(d2.mnemonic).toBe('MOV BL, 0AH');
+
+    const d3 = Disassembler.disassembleOne([0x00, 0xC3], 0x0104);
+    expect(d3.mnemonic).toBe('ADD BL, AL');
+    expect(d3.annotations[1].role).toBe('ModR/M');
+
+    const d4 = Disassembler.disassembleOne([0xC3], 0x0106);
+    expect(d4.mnemonic).toBe('RET');
+
+    const d5 = Disassembler.disassembleOne([0xB8, 0x34, 0x12], 0x0100);
+    expect(d5.mnemonic).toBe('MOV AX, 1234H');
+
+    const d6 = Disassembler.disassembleOne([0xE2, 0xFD], 0x0104);
+    expect(d6.mnemonic).toBe('LOOP 0103H');
   });
 });
