@@ -1,12 +1,13 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Core: Assembly Parser, AST Generator & Label Resolution
+ * Core: Assembly Parser, Semantic Validator, Two-Pass Label Resolution & Machine Code Generation
  */
 
 import { Instruction, Operand, MemoryOperand, DataDirective } from '../models/Instruction';
 import { RegisterName, SegmentReg, REGISTER_METADATA } from '../models/Registers';
 import { isRegister, parseNumberLiteral } from '../utils/Validators';
 import { Lexer } from './Lexer';
+import { MachineCodeEncoder } from './MachineCodeEncoder';
 
 export interface ParseError {
   line: number;
@@ -16,35 +17,27 @@ export interface ParseError {
 export interface ParseResult {
   instructions: Instruction[];
   dataDirectives: DataDirective[];
-  labels: Map<string, number>;        // Label -> Instruction index
+  labels: Map<string, number>;           // Label -> Instruction index
   labelByteOffsets: Map<string, number>; // Label -> Byte offset
   errors: ParseError[];
 }
 
-export class Parser {
-  /**
-   * Estimates instruction byte size according to Intel 8086 machine code rules
-   */
-  public static estimateByteLength(opcode: string, operands: Operand[]): number {
-    const op = opcode.toUpperCase();
-    if (['NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI', 'CLD', 'STD', 'RET'].includes(op)) {
-      return 1;
-    }
-    if (['INC', 'DEC', 'PUSH', 'POP'].includes(op) && operands.length === 1 && operands[0].type === 'register') {
-      return 1; // 1-byte opcode for single reg op in 8086
-    }
-    if (['JMP', 'JE', 'JZ', 'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JA', 'JG', 'JL', 'JAE', 'JBE', 'JGE', 'JLE', 'LOOP', 'LOOPE', 'LOOPNE', 'CALL'].includes(op)) {
-      return 2; // short jump or call
-    }
-    if (operands.length === 2 && operands[1].type === 'immediate') {
-      return operands[0].size === 'WORD' || (operands[0].type === 'register' && REGISTER_METADATA[operands[0].value as RegisterName]?.bits === 16) ? 3 : 2;
-    }
-    if (operands.some(o => o.type === 'memory')) {
-      return 3;
-    }
-    return 2;
-  }
+const ZERO_OP_INSTRUCTIONS = new Set(['NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI', 'CLD', 'STD', 'RET']);
+const ONE_OP_INSTRUCTIONS = new Set([
+  'INC', 'DEC', 'NEG', 'MUL', 'IMUL', 'DIV', 'IDIV', 'NOT', 'PUSH', 'POP',
+  'JMP', 'JE', 'JZ', 'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE',
+  'JG', 'JL', 'JGE', 'JLE', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'CALL',
+]);
+const ONE_OR_TWO_OP_INSTRUCTIONS = new Set(['SHL', 'SAL', 'SHR', 'SAR', 'ROL', 'ROR']);
+const TWO_OP_INSTRUCTIONS = new Set([
+  'MOV', 'XCHG', 'LEA', 'ADD', 'ADC', 'SUB', 'SBB', 'AND', 'OR', 'XOR', 'TEST', 'CMP',
+]);
+const BRANCH_INSTRUCTIONS = new Set([
+  'JMP', 'JE', 'JZ', 'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE',
+  'JG', 'JL', 'JGE', 'JLE', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'CALL',
+]);
 
+export class Parser {
   /**
    * Parses memory operand string like:
    * "BYTE PTR [BX+SI+4]" or "ES:[BX]" or "[1000H]" or "[BP-2]"
@@ -93,14 +86,13 @@ export class Parser {
     }
 
     // Parse tokens inside brackets: split by + or - while keeping sign
-    // e.g. "BX + SI - 4"
     const tokens = inside.match(/[+-]?[^+-]+/g) || [];
     let baseReg: 'BX' | 'BP' | undefined;
     let indexReg: 'SI' | 'DI' | undefined;
     let displacement = 0;
     let labelRef: string | undefined;
 
-    for (let rawTok of tokens) {
+    for (const rawTok of tokens) {
       let tok = rawTok.trim();
       let sign = 1;
       if (tok.startsWith('+')) {
@@ -124,7 +116,6 @@ export class Parser {
         if (val !== null) {
           displacement += sign * val;
         } else {
-          // Label reference or variable name
           labelRef = tok;
         }
       }
@@ -176,7 +167,6 @@ export class Parser {
       return {
         type: 'immediate',
         value: num,
-        // Will infer size from destination operand in parser or execution
       };
     }
 
@@ -188,7 +178,63 @@ export class Parser {
   }
 
   /**
-   * Full program parsing pass
+   * Validates opcode and operand count against Intel 8086 rules
+   */
+  private static validateInstructionSyntax(
+    opcode: string,
+    operands: Operand[],
+    lineNumber: number,
+    errors: ParseError[]
+  ): boolean {
+    if (ZERO_OP_INSTRUCTIONS.has(opcode)) {
+      if (operands.length !== 0) {
+        errors.push({ line: lineNumber, message: `La instrucción ${opcode} no admite operandos.` });
+        return false;
+      }
+      return true;
+    }
+
+    if (ONE_OP_INSTRUCTIONS.has(opcode)) {
+      if (operands.length !== 1) {
+        errors.push({ line: lineNumber, message: `La instrucción ${opcode} requiere exactamente 1 operando.` });
+        return false;
+      }
+      return true;
+    }
+
+    if (ONE_OR_TWO_OP_INSTRUCTIONS.has(opcode)) {
+      if (operands.length < 1 || operands.length > 2) {
+        errors.push({ line: lineNumber, message: `La instrucción ${opcode} requiere 1 o 2 operandos.` });
+        return false;
+      }
+      return true;
+    }
+
+    if (TWO_OP_INSTRUCTIONS.has(opcode)) {
+      if (operands.length !== 2) {
+        errors.push({ line: lineNumber, message: `La instrucción ${opcode} requiere exactamente 2 operandos (destino, origen).` });
+        return false;
+      }
+      if (operands[0].type === 'immediate') {
+        errors.push({ line: lineNumber, message: `El destino de ${opcode} no puede ser un valor inmediato.` });
+        return false;
+      }
+      if (operands[0].type === 'memory' && operands[1].type === 'memory') {
+        errors.push({ line: lineNumber, message: `Intel 8086 no permite operaciones memoria a memoria directamente en ${opcode}.` });
+        return false;
+      }
+      return true;
+    }
+
+    errors.push({
+      line: lineNumber,
+      message: `Instrucción 8086 no soportada o desconocida: "${opcode}".`,
+    });
+    return false;
+  }
+
+  /**
+   * Two-pass assembly parser with machine code generation
    */
   public static parse(sourceCode: string): ParseResult {
     const lines = Lexer.processLines(sourceCode);
@@ -201,6 +247,7 @@ export class Parser {
     let currentByteOffset = 0x0000;
     let pendingLabel: string | undefined;
 
+    // --- PASS 1: Parse instructions, directives, labels & compute byte offsets ---
     for (const lineObj of lines) {
       const { lineNumber, rawText, cleanedText, comment } = lineObj;
       if (!cleanedText) continue;
@@ -217,7 +264,6 @@ export class Parser {
         pendingLabel = labelName;
 
         if (!workingText) {
-          // Line only contained the label
           continue;
         }
       }
@@ -236,7 +282,6 @@ export class Parser {
         }
 
         const parsedValues: number[] = [];
-        // Split values by commas, handling string literals like 'Hello'
         const parts = rawValues.split(/,(?=(?:[^']*'[^']*')*[^']*$)/);
         for (const p of parts) {
           const pt = p.trim();
@@ -309,7 +354,12 @@ export class Parser {
         }
       }
 
-      const byteLength = Parser.estimateByteLength(opcode, operands);
+      // Validate syntax & operands
+      Parser.validateInstructionSyntax(opcode, operands, lineNumber, errors);
+
+      // Pass 1 machine code encoding (determines exact instruction byte length)
+      const pass1Encoded = MachineCodeEncoder.encode(opcode, operands, currentByteOffset);
+      const byteLength = pass1Encoded.bytes.length;
 
       instructions.push({
         id: instructions.length,
@@ -318,13 +368,39 @@ export class Parser {
         byteLength,
         opcode,
         operands,
-        rawText,
+        rawText: rawText.trim(),
         label: pendingLabel,
         comment,
+        machineCode: pass1Encoded.bytes,
+        machineCodeHex: pass1Encoded.hex,
+        machineCodeBin: pass1Encoded.bin,
       });
 
       pendingLabel = undefined;
       currentByteOffset = (currentByteOffset + byteLength) & 0xFFFF;
+    }
+
+    // --- PASS 2: Resolve branch displacements, label references & final machine code ---
+    for (const inst of instructions) {
+      if (BRANCH_INSTRUCTIONS.has(inst.opcode) && inst.operands.length === 1) {
+        const targetLabel = String(inst.operands[0].value).toUpperCase();
+        if (!labels.has(targetLabel)) {
+          errors.push({
+            line: inst.line,
+            message: `Etiqueta de salto no definida: "${inst.operands[0].value}".`,
+          });
+        }
+      }
+
+      const finalEncoded = MachineCodeEncoder.encode(
+        inst.opcode,
+        inst.operands,
+        inst.byteOffset,
+        labelByteOffsets
+      );
+      inst.machineCode = finalEncoded.bytes;
+      inst.machineCodeHex = finalEncoded.hex;
+      inst.machineCodeBin = finalEncoded.bin;
     }
 
     return {

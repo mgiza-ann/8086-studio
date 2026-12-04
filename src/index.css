@@ -9,6 +9,52 @@
   }
 }
 
+/* Monaco Editor Execution & Error Line Decorations */
+.asm-line-executed {
+  background-color: rgba(16, 185, 129, 0.20) !important;
+  border-left: 4px solid #10b981 !important;
+}
+
+.asm-line-next {
+  background-color: rgba(59, 130, 246, 0.22) !important;
+  border-left: 4px solid #3b82f6 !important;
+}
+
+.asm-line-error {
+  background-color: rgba(244, 63, 94, 0.20) !important;
+  border-left: 4px solid #f43f5e !important;
+}
+
+.asm-glyph-executed::before {
+  content: '✓';
+  color: #10b981;
+  font-weight: 700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.asm-glyph-next::before {
+  content: '▶';
+  color: #3b82f6;
+  font-weight: 700;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.asm-glyph-error::before {
+  content: '✕';
+  color: #f43f5e;
+  font-weight: 700;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

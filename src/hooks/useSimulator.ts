@@ -4,9 +4,11 @@
  */
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { SimulatorController } from '../controllers/SimulatorController';
+import { SimulatorController, ConsoleLogEntry } from '../controllers/SimulatorController';
 import { CPUStateSnapshot } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
+import { ParseError } from '../core/Parser';
+import { Instruction } from '../models/Instruction';
 import { EXAMPLE_PROGRAMS } from '../services/ExamplePrograms';
 import { LocalStorageDAO } from '../dao/LocalStorageDAO';
 
@@ -24,6 +26,10 @@ export function useSimulator() {
 
   const [snapshot, setSnapshot] = useState<CPUStateSnapshot>(() => controller.getCPU().getSnapshot());
   const [lastStep, setLastStep] = useState<HistoryStep | null>(null);
+  const [consoleLogs, setConsoleLogs] = useState<ConsoleLogEntry[]>([]);
+  const [validationErrors, setValidationErrors] = useState<ParseError[]>([]);
+  const [instructions, setInstructions] = useState<Instruction[]>([]);
+
   const [speedMs, setSpeedMs] = useState<number>(() => {
     const prefs = LocalStorageDAO.getPreferences();
     return prefs.executionSpeedMs || 400;
@@ -38,20 +44,23 @@ export function useSimulator() {
     const unsubscribe = controller.subscribe((snap, step) => {
       setSnapshot(snap);
       setLastStep(step);
+      setConsoleLogs(controller.getConsoleLogs());
+      setValidationErrors(controller.getValidationErrors());
+      setInstructions(controller.getCPU().getInstructions());
     });
     return unsubscribe;
   }, [controller]);
 
   // Initial code load
   useEffect(() => {
-    controller.loadCode(code);
+    controller.loadCode(code, false);
     LocalStorageDAO.saveCurrentCode(code);
   }, []);
 
   const handleCodeChange = (newCode: string) => {
     setCode(newCode);
     LocalStorageDAO.saveCurrentCode(newCode);
-    controller.loadCode(newCode);
+    controller.loadCode(newCode, true);
   };
 
   const handleRun = () => controller.run();
@@ -69,6 +78,14 @@ export function useSimulator() {
     return controller.validateCode(code);
   };
 
+  const handleEditMemoryByte = (physicalAddress: number, value: number) => {
+    controller.editMemoryByte(physicalAddress, value);
+  };
+
+  const handleClearConsole = () => {
+    controller.clearConsole();
+  };
+
   const handleSpeedChange = (newSpeed: number) => {
     setSpeedMs(newSpeed);
     controller.setExecutionSpeed(newSpeed);
@@ -83,12 +100,14 @@ export function useSimulator() {
   const handleLoadExample = (exampleId: string) => {
     const ex = EXAMPLE_PROGRAMS.find(p => p.id === exampleId);
     if (ex) {
-      handleCodeChange(ex.code);
+      setCode(ex.code);
+      LocalStorageDAO.saveCurrentCode(ex.code);
+      controller.loadCode(ex.code, false);
     }
   };
 
   const cpu = controller.getCPU();
-  const history = useMemo(() => cpu.getHistory(), [snapshot.stepCount]);
+  const history = useMemo(() => cpu.getHistory(), [snapshot.stepCount, snapshot.memoryVersion]);
 
   return {
     controller,
@@ -97,6 +116,9 @@ export function useSimulator() {
     snapshot,
     lastStep,
     history,
+    instructions,
+    consoleLogs,
+    validationErrors,
     speedMs,
     radix,
     setCode: handleCodeChange,
@@ -108,6 +130,8 @@ export function useSimulator() {
     reset: handleReset,
     clearCode: handleClearCode,
     validate: handleValidate,
+    editMemoryByte: handleEditMemoryByte,
+    clearConsole: handleClearConsole,
     setSpeed: handleSpeedChange,
     setRadix: handleRadixChange,
     loadExample: handleLoadExample,

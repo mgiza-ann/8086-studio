@@ -15,6 +15,8 @@ export class Memory {
   private buffer: Uint8Array;
   private modifiedAddresses: Set<number> = new Set();
   private recentlyModified: Set<number> = new Set();
+  private userEditedAddresses: Set<number> = new Set();
+  private version: number = 0;
 
   constructor() {
     this.buffer = new Uint8Array(TOTAL_MEMORY_SIZE);
@@ -22,15 +24,28 @@ export class Memory {
 
   /**
    * Translates Segment:Offset to 20-bit Physical Address
-   * 8086 Physical Address = (Segment * 16 + Offset) mod 1MB
+   * Intel 8086 Formula: Physical Address = (Segment * 16 + Offset) mod 1 MiB
    */
   public static toPhysicalAddress(segment: number, offset: number): number {
-    return ((segment << 4) + (offset & 0xFFFF)) & 0xFFFFF;
+    return (((segment & 0xFFFF) << 4) + (offset & 0xFFFF)) & 0xFFFFF;
+  }
+
+  public getVersion(): number {
+    return this.version;
   }
 
   public readByte(physicalAddress: number): number {
     const addr = physicalAddress & 0xFFFFF;
     return this.buffer[addr];
+  }
+
+  /**
+   * Loads program/code bytes into memory without marking them as runtime-modified data
+   */
+  public loadByteSilent(physicalAddress: number, value: number): void {
+    const addr = physicalAddress & 0xFFFFF;
+    this.buffer[addr] = value & 0xFF;
+    this.version++;
   }
 
   public writeByte(physicalAddress: number, value: number): void {
@@ -40,7 +55,23 @@ export class Memory {
       this.modifiedAddresses.add(addr);
       this.recentlyModified.add(addr);
       this.buffer[addr] = val;
+      this.version++;
     }
+  }
+
+  /**
+   * Direct manual edit from the Memory Viewer UI
+   */
+  public editByte(physicalAddress: number, value: number): MemoryChange {
+    const addr = physicalAddress & 0xFFFFF;
+    const oldValue = this.buffer[addr];
+    const newValue = value & 0xFF;
+    this.buffer[addr] = newValue;
+    this.modifiedAddresses.add(addr);
+    this.recentlyModified.add(addr);
+    this.userEditedAddresses.add(addr);
+    this.version++;
+    return { address: addr, oldValue, newValue };
   }
 
   /**
@@ -88,6 +119,14 @@ export class Memory {
     return this.recentlyModified.has(physicalAddress & 0xFFFFF);
   }
 
+  public isEverModified(physicalAddress: number): boolean {
+    return this.modifiedAddresses.has(physicalAddress & 0xFFFFF);
+  }
+
+  public isUserEdited(physicalAddress: number): boolean {
+    return this.userEditedAddresses.has(physicalAddress & 0xFFFFF);
+  }
+
   public clearRecentlyModified(): void {
     this.recentlyModified.clear();
   }
@@ -101,7 +140,7 @@ export class Memory {
   }
 
   /**
-   * Read a continuous chunk of memory for viewer/virtualization
+   * Read a continuous chunk of memory for viewer/pagination
    */
   public getRange(startPhysical: number, count: number): Uint8Array {
     const safeStart = Math.max(0, Math.min(startPhysical, TOTAL_MEMORY_SIZE - 1));
@@ -116,11 +155,14 @@ export class Memory {
   public restoreBuffer(saved: Uint8Array): void {
     this.buffer.set(saved);
     this.recentlyModified.clear();
+    this.version++;
   }
 
   public reset(): void {
     this.buffer.fill(0);
     this.modifiedAddresses.clear();
     this.recentlyModified.clear();
+    this.userEditedAddresses.clear();
+    this.version++;
   }
 }

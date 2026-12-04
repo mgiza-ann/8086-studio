@@ -1,14 +1,29 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Controller: Execution loop orchestrator, stepping, timers & protection
+ * Controller: Execution loop orchestrator, stepping, timers, console logging & protection
  */
 
 import { CPU } from '../core/CPU';
 import { CPUStateSnapshot, ExecutionStatus } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
 import { ParseError, Parser } from '../core/Parser';
+import { formatPhysicalAddress, toHex } from '../utils/Formatters';
 
-export type SimulatorListener = (snapshot: CPUStateSnapshot, lastStep: HistoryStep | null) => void;
+export type ConsoleLogType = 'info' | 'success' | 'warning' | 'error' | 'step';
+
+export interface ConsoleLogEntry {
+  id: number;
+  timestamp: string;
+  type: ConsoleLogType;
+  message: string;
+  detail?: string;
+  line?: number;
+}
+
+export type SimulatorListener = (
+  snapshot: CPUStateSnapshot,
+  lastStep: HistoryStep | null
+) => void;
 
 export class SimulatorController {
   private cpu: CPU;
@@ -18,6 +33,9 @@ export class SimulatorController {
   private listeners: Set<SimulatorListener> = new Set();
   private lastExecutedStep: HistoryStep | null = null;
   private currentCode: string = '';
+  private validationErrors: ParseError[] = [];
+  private consoleLogs: ConsoleLogEntry[] = [];
+  private logIdCounter: number = 1;
 
   constructor(cpu?: CPU) {
     this.cpu = cpu || new CPU();
@@ -27,9 +45,37 @@ export class SimulatorController {
     return this.cpu;
   }
 
+  public getValidationErrors(): ParseError[] {
+    return [...this.validationErrors];
+  }
+
+  public getConsoleLogs(): ConsoleLogEntry[] {
+    return [...this.consoleLogs];
+  }
+
+  public clearConsole(): void {
+    this.consoleLogs = [];
+    this.notify();
+  }
+
+  private pushLog(type: ConsoleLogType, message: string, detail?: string, line?: number): void {
+    const now = new Date();
+    const timestamp = now.toTimeString().slice(0, 8);
+    this.consoleLogs = [
+      ...this.consoleLogs.slice(-199),
+      {
+        id: this.logIdCounter++,
+        timestamp,
+        type,
+        message,
+        detail,
+        line,
+      },
+    ];
+  }
+
   public subscribe(listener: SimulatorListener): () => void {
     this.listeners.add(listener);
-    // Send immediate initial state
     listener(this.cpu.getSnapshot(), this.lastExecutedStep);
     return () => {
       this.listeners.delete(listener);
@@ -43,35 +89,97 @@ export class SimulatorController {
     }
   }
 
-  public validateCode(code: string): { valid: boolean; errors: ParseError[] } {
+  public validateCode(code: string): { valid: boolean; errors: ParseError[]; instructionCount: number } {
     const res = Parser.parse(code);
+    this.validationErrors = res.errors;
+
+    if (res.errors.length === 0) {
+      this.pushLog(
+        'success',
+        `Validación exitosa: ${res.instructions.length} instrucción(es) ensamblada(s) sin errores.`,
+        res.dataDirectives.length > 0
+          ? `Directivas de datos detectadas: ${res.dataDirectives.length}`
+          : 'Código listo para ejecutar.'
+      );
+    } else {
+      for (const err of res.errors) {
+        this.pushLog('error', `Error de compilación (Línea ${err.line}): ${err.message}`, undefined, err.line);
+      }
+    }
+
+    this.notify();
     return {
       valid: res.errors.length === 0,
       errors: res.errors,
+      instructionCount: res.instructions.length,
     };
   }
 
-  public loadCode(code: string): { success: boolean; errors: ParseError[] } {
+  public loadCode(code: string, silent: boolean = true): { success: boolean; errors: ParseError[] } {
     this.pause();
     this.currentCode = code;
     this.lastExecutedStep = null;
     const res = this.cpu.loadProgram(code);
+    this.validationErrors = res.errors;
+
+    if (!silent) {
+      if (res.success) {
+        const count = this.cpu.getInstructions().length;
+        this.pushLog('info', `Programa cargado y ensamblado (${count} instrucciones).`);
+      } else {
+        for (const err of res.errors) {
+          this.pushLog('error', `Error de sintaxis (Línea ${err.line}): ${err.message}`, undefined, err.line);
+        }
+      }
+    }
+
     this.notify();
     return res;
   }
 
+  public editMemoryByte(physicalAddress: number, value: number): void {
+    const change = this.cpu.editMemoryByte(physicalAddress, value);
+    this.pushLog(
+      'info',
+      `Memoria editada manualmente en ${formatPhysicalAddress(change.address)}: ${toHex(change.oldValue, 2)} → ${toHex(change.newValue, 2)}`
+    );
+    this.notify();
+  }
+
   public stepForward(): HistoryStep | null {
     if (this.cpu.getStatus() === 'idle') {
-      this.loadCode(this.currentCode);
+      this.loadCode(this.currentCode, true);
     }
 
-    if (this.cpu.getStatus() === 'halted' || this.cpu.getStatus() === 'error') {
+    if (this.cpu.getStatus() === 'halted') {
+      this.pushLog('warning', 'El procesador está detenido (HLT). Presiona "Reiniciar" para volver a ejecutar.');
+      this.notify();
+      return null;
+    }
+
+    if (this.cpu.getStatus() === 'error') {
+      this.pushLog('error', this.cpu.getErrorMessage() || 'Error de compilación o ejecución.');
+      this.notify();
       return null;
     }
 
     this.cpu.setStatus('running');
     const stepRecord = this.cpu.step();
     this.lastExecutedStep = stepRecord;
+
+    if (stepRecord) {
+      this.pushLog(
+        'step',
+        `Paso #${stepRecord.stepNumber} [Línea ${stepRecord.line}]: ${stepRecord.instructionText}`,
+        stepRecord.explanation,
+        stepRecord.line
+      );
+      if (this.cpu.getStatus() === 'halted') {
+        this.pushLog('success', `Ejecución finalizada correctamente tras ${stepRecord.stepNumber} paso(s).`);
+      }
+    } else if (this.cpu.getStatus() === 'error') {
+      this.pushLog('error', this.cpu.getErrorMessage() || 'Error en tiempo de ejecución.');
+    }
 
     if (this.cpu.getStatus() === 'running') {
       this.cpu.setStatus('ready');
@@ -86,6 +194,9 @@ export class SimulatorController {
     const success = this.cpu.stepBackward();
     const history = this.cpu.getHistory();
     this.lastExecutedStep = history.length > 0 ? history[history.length - 1] : null;
+    if (success) {
+      this.pushLog('info', `Retroceso realizado. Estado restaurado al paso #${history.length}.`);
+    }
     this.notify();
     return success;
   }
@@ -94,14 +205,18 @@ export class SimulatorController {
     if (this.timerId !== null) return; // Already running
 
     if (this.cpu.getStatus() === 'idle' || this.cpu.getStatus() === 'halted') {
-      this.loadCode(this.currentCode);
+      const loaded = this.loadCode(this.currentCode, false);
+      if (!loaded.success) return;
     }
 
     if (this.cpu.getStatus() === 'error') {
+      this.pushLog('error', this.cpu.getErrorMessage() || 'Corrige los errores antes de ejecutar.');
+      this.notify();
       return;
     }
 
     this.cpu.setStatus('running');
+    this.pushLog('info', `Ejecución automática iniciada (${this.executionSpeedMs} ms/instrucción).`);
     this.notify();
 
     let stepCounter = 0;
@@ -116,7 +231,10 @@ export class SimulatorController {
       if (stepCounter >= this.maxExecutionSteps) {
         this.pause();
         this.cpu.setStatus('error');
-        alert(`Límite de seguridad alcanzado (${this.maxExecutionSteps} pasos). Posible bucle infinito detectado.`);
+        this.pushLog(
+          'error',
+          `Límite de seguridad alcanzado (${this.maxExecutionSteps} pasos). Posible bucle infinito detectado.`
+        );
         this.notify();
         return;
       }
@@ -124,7 +242,22 @@ export class SimulatorController {
       const stepRecord = this.cpu.step();
       this.lastExecutedStep = stepRecord;
 
-      if (this.cpu.getStatus() === 'halted' || this.cpu.getStatus() === 'error' || !stepRecord) {
+      if (stepRecord) {
+        this.pushLog(
+          'step',
+          `Paso #${stepRecord.stepNumber} [Línea ${stepRecord.line}]: ${stepRecord.instructionText}`,
+          stepRecord.explanation,
+          stepRecord.line
+        );
+      }
+
+      if (this.cpu.getStatus() === 'halted') {
+        this.pushLog('success', `Programa finalizado en ${this.cpu.getStepCount()} paso(s).`);
+        this.pause();
+      } else if (this.cpu.getStatus() === 'error' || !stepRecord) {
+        if (this.cpu.getErrorMessage()) {
+          this.pushLog('error', this.cpu.getErrorMessage()!);
+        }
         this.pause();
       }
 
@@ -139,6 +272,7 @@ export class SimulatorController {
     }
     if (this.cpu.getStatus() === 'running') {
       this.cpu.setStatus('paused');
+      this.pushLog('warning', 'Ejecución pausada por el usuario.');
       this.notify();
     }
   }
@@ -146,13 +280,15 @@ export class SimulatorController {
   public stop(): void {
     this.pause();
     this.cpu.setStatus('halted');
+    this.pushLog('warning', 'Ejecución detenida manualmente.');
     this.notify();
   }
 
   public reset(): void {
     this.pause();
     this.lastExecutedStep = null;
-    this.cpu.resetRegistersOnly();
+    this.cpu.loadProgram(this.currentCode);
+    this.pushLog('info', 'Procesador, banderas (FLAGS = 0002H) y memoria reiniciados al estado inicial.');
     this.notify();
   }
 

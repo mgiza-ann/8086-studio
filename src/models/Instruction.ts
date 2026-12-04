@@ -1,9 +1,9 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Model: Instruction representation & Operand types
+ * Model: Instruction representation, Operand types & Machine Code
  */
 
-import { RegisterName, SegmentReg } from './Registers';
+import { SegmentReg } from './Registers';
 
 export type OperandType =
   | 'register'
@@ -31,12 +31,15 @@ export interface Instruction {
   id: number;
   line: number;              // 1-based source code line
   byteOffset: number;        // Byte offset in Code Segment (IP)
-  byteLength: number;        // Estimated instruction size in bytes
+  byteLength: number;        // Encoded machine code size in bytes
   opcode: string;            // Uppercase mnemonic (e.g. MOV, ADD)
   operands: Operand[];
   rawText: string;           // Original text for display
   label?: string;            // Label attached to this line if any
   comment?: string;          // Extracted comment
+  machineCode: number[];     // Encoded Intel 8086 machine code bytes
+  machineCodeHex: string;    // Formatted hex string (e.g. "B8 05 00")
+  machineCodeBin: string;    // Formatted binary string (e.g. "10111000 00000101 00000000")
 }
 
 export interface DataDirective {

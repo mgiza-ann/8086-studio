@@ -24,6 +24,9 @@ export const App: React.FC = () => {
     snapshot,
     lastStep,
     history,
+    instructions,
+    consoleLogs,
+    validationErrors,
     speedMs,
     radix,
     setCode,
@@ -35,6 +38,8 @@ export const App: React.FC = () => {
     reset,
     clearCode,
     validate,
+    editMemoryByte,
+    clearConsole,
     setSpeed,
     setRadix,
     loadExample,
@@ -46,12 +51,7 @@ export const App: React.FC = () => {
   const [isComparisonOpen, setIsComparisonOpen] = useState(false);
 
   const handleValidateClick = () => {
-    const res = validate();
-    if (res.valid) {
-      alert('¡Código validado correctamente! No se detectaron errores sintácticos.');
-    } else {
-      alert(`Errores de validación:\n${res.errors.map(e => `Línea ${e.line}: ${e.message}`).join('\n')}`);
-    }
+    validate();
   };
 
   return (
@@ -61,10 +61,9 @@ export const App: React.FC = () => {
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenReference={() => setIsReferenceOpen(true)}
-        onOpenExamples={() => setIsExamplesOpen(true)}
       />
 
-      {/* Main View Area: Responsive Layout Switcher */}
+      {/* Main View Area: Responsive 5-Section Layout Switcher */}
       <main className="flex-1">
         {isDesktop ? (
           <DesktopLayout
@@ -72,12 +71,17 @@ export const App: React.FC = () => {
             registers={cpu.registers}
             flags={cpu.flags}
             memory={cpu.memory}
+            memoryVersion={snapshot.memoryVersion}
             status={snapshot.status}
-            currentLine={snapshot.currentLine}
+            executedLine={snapshot.executedLine}
             nextLine={snapshot.nextLine}
+            nextInstructionText={snapshot.nextInstructionText}
             speedMs={speedMs}
             radix={radix}
             history={history}
+            instructions={instructions}
+            consoleLogs={consoleLogs}
+            validationErrors={validationErrors}
             lastStep={lastStep}
             theme={theme}
             errorMessage={snapshot.errorMessage}
@@ -90,6 +94,8 @@ export const App: React.FC = () => {
             onReset={reset}
             onClearCode={clearCode}
             onValidate={handleValidateClick}
+            onEditMemoryByte={editMemoryByte}
+            onClearConsole={clearConsole}
             onSpeedChange={setSpeed}
             onRadixChange={setRadix}
             onOpenExamples={() => setIsExamplesOpen(true)}
@@ -101,12 +107,17 @@ export const App: React.FC = () => {
             registers={cpu.registers}
             flags={cpu.flags}
             memory={cpu.memory}
+            memoryVersion={snapshot.memoryVersion}
             status={snapshot.status}
-            currentLine={snapshot.currentLine}
+            executedLine={snapshot.executedLine}
             nextLine={snapshot.nextLine}
+            nextInstructionText={snapshot.nextInstructionText}
             speedMs={speedMs}
             radix={radix}
             history={history}
+            instructions={instructions}
+            consoleLogs={consoleLogs}
+            validationErrors={validationErrors}
             lastStep={lastStep}
             theme={theme}
             errorMessage={snapshot.errorMessage}
@@ -119,6 +130,8 @@ export const App: React.FC = () => {
             onReset={reset}
             onClearCode={clearCode}
             onValidate={handleValidateClick}
+            onEditMemoryByte={editMemoryByte}
+            onClearConsole={clearConsole}
             onSpeedChange={setSpeed}
             onRadixChange={setRadix}
             onOpenExamples={() => setIsExamplesOpen(true)}

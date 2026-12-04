@@ -1,6 +1,6 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * View: MobileLayout - Fully responsive tabbed layout for Smartphones and Tablets
+ * View: MobileLayout - 5-Section Responsive Tabbed Layout for Smartphones & Tablets
  */
 
 import React, { useState } from 'react';
@@ -9,25 +9,33 @@ import { Flags } from '../models/Flags';
 import { Memory } from '../models/Memory';
 import { ExecutionStatus } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
+import { Instruction } from '../models/Instruction';
+import { ParseError } from '../core/Parser';
+import { ConsoleLogEntry } from '../controllers/SimulatorController';
 import { AsmEditor } from '../components/editor/AsmEditor';
 import { RegisterPanel } from '../components/registers/RegisterPanel';
 import { FlagsPanel } from '../components/flags/FlagsPanel';
 import { MemoryPanel } from '../components/memory/MemoryPanel';
-import { HistoryPanel } from '../components/history/HistoryPanel';
+import { ResultsDebugPanel } from '../components/results/ResultsDebugPanel';
 import { ControlToolbar } from '../components/controls/ControlToolbar';
-import { Code2, Cpu, Database, History as HistoryIcon, Flag } from 'lucide-react';
+import { Code2, Cpu, Database, Terminal } from 'lucide-react';
 
 interface MobileLayoutProps {
   code: string;
   registers: Registers;
   flags: Flags;
   memory: Memory;
+  memoryVersion: number;
   status: ExecutionStatus;
-  currentLine: number | null;
+  executedLine: number | null;
   nextLine: number | null;
+  nextInstructionText?: string;
   speedMs: number;
   radix: 'HEX' | 'DEC' | 'BIN';
   history: HistoryStep[];
+  instructions: Instruction[];
+  consoleLogs: ConsoleLogEntry[];
+  validationErrors: ParseError[];
   lastStep: HistoryStep | null;
   theme: 'dark' | 'light';
   errorMessage?: string;
@@ -40,6 +48,8 @@ interface MobileLayoutProps {
   onReset: () => void;
   onClearCode: () => void;
   onValidate: () => void;
+  onEditMemoryByte: (physicalAddress: number, value: number) => void;
+  onClearConsole: () => void;
   onSpeedChange: (speed: number) => void;
   onRadixChange: (radix: 'HEX' | 'DEC' | 'BIN') => void;
   onOpenExamples: () => void;
@@ -51,12 +61,17 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   registers,
   flags,
   memory,
+  memoryVersion,
   status,
-  currentLine,
+  executedLine,
   nextLine,
+  nextInstructionText,
   speedMs,
   radix,
   history,
+  instructions,
+  consoleLogs,
+  validationErrors,
   lastStep,
   theme,
   errorMessage,
@@ -69,16 +84,19 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   onReset,
   onClearCode,
   onValidate,
+  onEditMemoryByte,
+  onClearConsole,
   onSpeedChange,
   onRadixChange,
   onOpenExamples,
   onOpenComparison,
 }) => {
-  const [mobileTab, setMobileTab] = useState<'editor' | 'registers' | 'flags' | 'memory' | 'history'>('editor');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'processor' | 'memory' | 'results'>('editor');
+  const errorCount = validationErrors.length + (errorMessage ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-3 p-2.5 pb-20 font-sans max-w-full overflow-x-hidden">
-      {/* Sticky Execution Controls Toolbar */}
+      {/* SECTION 1: Sticky Barra de herramientas */}
       <div className="sticky top-14 z-20 shadow-md">
         <ControlToolbar
           status={status}
@@ -90,51 +108,72 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           onStepBackward={onStepBackward}
           onStop={onStop}
           onReset={onReset}
-          onClearCode={onClearCode}
           onValidate={onValidate}
           onSpeedChange={onSpeedChange}
         />
       </div>
 
-      {/* Tab Content */}
-      <div className="w-full">
+      {/* Active Section Content */}
+      <div className="w-full flex flex-col gap-3">
+        {/* SECTION 2: Editor Assembly */}
         {mobileTab === 'editor' && (
-          <div className="h-[420px]">
+          <div className="h-[440px]">
             <AsmEditor
               code={code}
-              currentLine={currentLine}
+              executedLine={executedLine}
               nextLine={nextLine}
+              nextInstructionText={nextInstructionText}
+              lastStep={lastStep}
+              validationErrors={validationErrors}
               theme={theme}
               isMobile={true}
               onCodeChange={onCodeChange}
               onOpenExamples={onOpenExamples}
               onClear={onClearCode}
-              onValidate={onValidate}
             />
           </div>
         )}
 
-        {mobileTab === 'registers' && (
-          <RegisterPanel
-            registers={registers}
-            radix={radix}
-            onRadixChange={onRadixChange}
-          />
+        {/* SECTION 3: Procesador (Registros + FLAGS) */}
+        {mobileTab === 'processor' && (
+          <>
+            <RegisterPanel
+              registers={registers}
+              radix={radix}
+              onRadixChange={onRadixChange}
+            />
+            <FlagsPanel
+              flags={flags}
+              recentFlagDeltas={lastStep?.affectedFlags}
+            />
+          </>
         )}
 
-        {mobileTab === 'flags' && (
-          <FlagsPanel
-            flags={flags}
-            recentFlagDeltas={lastStep?.affectedFlags}
-          />
-        )}
-
+        {/* SECTION 4: Memoria y Pila */}
         {mobileTab === 'memory' && (
-          <MemoryPanel memory={memory} registers={registers} />
+          <MemoryPanel
+            memory={memory}
+            registers={registers}
+            memoryVersion={memoryVersion}
+            onEditByte={onEditMemoryByte}
+          />
         )}
 
-        {mobileTab === 'history' && (
-          <HistoryPanel history={history} onOpenComparison={onOpenComparison} />
+        {/* SECTION 5: Resultados y Depuración */}
+        {mobileTab === 'results' && (
+          <ResultsDebugPanel
+            instructions={instructions}
+            csSegment={registers.get('CS')}
+            executedLine={executedLine}
+            nextLine={nextLine}
+            lastStep={lastStep}
+            history={history}
+            consoleLogs={consoleLogs}
+            validationErrors={validationErrors}
+            runtimeError={errorMessage}
+            onClearConsole={onClearConsole}
+            onOpenComparison={onOpenComparison}
+          />
         )}
       </div>
 
@@ -151,23 +190,13 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
         </button>
 
         <button
-          onClick={() => setMobileTab('registers')}
+          onClick={() => setMobileTab('processor')}
           className={`flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
-            mobileTab === 'registers' ? 'text-cyan-500 font-bold' : 'text-slate-500 dark:text-slate-400'
+            mobileTab === 'processor' ? 'text-cyan-500 font-bold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <Cpu className="w-4 h-4" />
-          <span>Registros</span>
-        </button>
-
-        <button
-          onClick={() => setMobileTab('flags')}
-          className={`flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
-            mobileTab === 'flags' ? 'text-amber-500 font-bold' : 'text-slate-500 dark:text-slate-400'
-          }`}
-        >
-          <Flag className="w-4 h-4" />
-          <span>FLAGS</span>
+          <span>Procesador</span>
         </button>
 
         <button
@@ -181,13 +210,18 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
         </button>
 
         <button
-          onClick={() => setMobileTab('history')}
-          className={`flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
-            mobileTab === 'history' ? 'text-emerald-500 font-bold' : 'text-slate-500 dark:text-slate-400'
+          onClick={() => setMobileTab('results')}
+          className={`relative flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
+            mobileTab === 'results' ? 'text-emerald-500 font-bold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
-          <HistoryIcon className="w-4 h-4" />
-          <span>Historial</span>
+          <Terminal className="w-4 h-4" />
+          <span>Resultados</span>
+          {errorCount > 0 && (
+            <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+              {errorCount}
+            </span>
+          )}
         </button>
       </nav>
     </div>

@@ -1,33 +1,41 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * View: DesktopLayout - Multi-panel layout for Desktop and Laptops
+ * View: DesktopLayout - 5-Section Educational Architecture
+ * 1. Barra de herramientas | 2. Editor Assembly | 3. Procesador | 4. Memoria y Pila | 5. Resultados y Depuración
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Registers } from '../models/Registers';
 import { Flags } from '../models/Flags';
 import { Memory } from '../models/Memory';
 import { ExecutionStatus } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
+import { Instruction } from '../models/Instruction';
+import { ParseError } from '../core/Parser';
+import { ConsoleLogEntry } from '../controllers/SimulatorController';
 import { AsmEditor } from '../components/editor/AsmEditor';
 import { RegisterPanel } from '../components/registers/RegisterPanel';
 import { FlagsPanel } from '../components/flags/FlagsPanel';
 import { MemoryPanel } from '../components/memory/MemoryPanel';
-import { HistoryPanel } from '../components/history/HistoryPanel';
+import { ResultsDebugPanel } from '../components/results/ResultsDebugPanel';
 import { ControlToolbar } from '../components/controls/ControlToolbar';
-import { Database, History as HistoryIcon } from 'lucide-react';
 
 interface DesktopLayoutProps {
   code: string;
   registers: Registers;
   flags: Flags;
   memory: Memory;
+  memoryVersion: number;
   status: ExecutionStatus;
-  currentLine: number | null;
+  executedLine: number | null;
   nextLine: number | null;
+  nextInstructionText?: string;
   speedMs: number;
   radix: 'HEX' | 'DEC' | 'BIN';
   history: HistoryStep[];
+  instructions: Instruction[];
+  consoleLogs: ConsoleLogEntry[];
+  validationErrors: ParseError[];
   lastStep: HistoryStep | null;
   theme: 'dark' | 'light';
   errorMessage?: string;
@@ -40,6 +48,8 @@ interface DesktopLayoutProps {
   onReset: () => void;
   onClearCode: () => void;
   onValidate: () => void;
+  onEditMemoryByte: (physicalAddress: number, value: number) => void;
+  onClearConsole: () => void;
   onSpeedChange: (speed: number) => void;
   onRadixChange: (radix: 'HEX' | 'DEC' | 'BIN') => void;
   onOpenExamples: () => void;
@@ -51,12 +61,17 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
   registers,
   flags,
   memory,
+  memoryVersion,
   status,
-  currentLine,
+  executedLine,
   nextLine,
+  nextInstructionText,
   speedMs,
   radix,
   history,
+  instructions,
+  consoleLogs,
+  validationErrors,
   lastStep,
   theme,
   errorMessage,
@@ -69,16 +84,16 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
   onReset,
   onClearCode,
   onValidate,
+  onEditMemoryByte,
+  onClearConsole,
   onSpeedChange,
   onRadixChange,
   onOpenExamples,
   onOpenComparison,
 }) => {
-  const [bottomTab, setBottomTab] = useState<'memory' | 'history'>('memory');
-
   return (
     <div className="max-w-7xl mx-auto p-3 sm:p-4 flex flex-col gap-3.5">
-      {/* Execution Controls Toolbar */}
+      {/* SECTION 1: Barra de herramientas */}
       <ControlToolbar
         status={status}
         speedMs={speedMs}
@@ -89,82 +104,68 @@ export const DesktopLayout: React.FC<DesktopLayoutProps> = ({
         onStepBackward={onStepBackward}
         onStop={onStop}
         onReset={onReset}
-        onClearCode={onClearCode}
         onValidate={onValidate}
         onSpeedChange={onSpeedChange}
       />
 
-      {/* Main Workspace Split Grid */}
-      <div className="grid grid-cols-12 gap-3.5">
-        {/* Left Column (7 cols): Asm Editor + Bottom Tabs (Memory / History) */}
+      {/* TOP WORKSPACE: Section 2 (Editor Assembly) + Section 3 (Procesador) */}
+      <div className="grid grid-cols-12 gap-3.5 items-start">
+        {/* SECTION 2: Editor Assembly (left 7 cols) */}
         <div className="col-span-12 lg:col-span-7 flex flex-col gap-3.5">
-          {/* Assembler Editor */}
           <div className="h-[460px]">
             <AsmEditor
               code={code}
-              currentLine={currentLine}
+              executedLine={executedLine}
               nextLine={nextLine}
+              nextInstructionText={nextInstructionText}
+              lastStep={lastStep}
+              validationErrors={validationErrors}
               theme={theme}
               isMobile={false}
               onCodeChange={onCodeChange}
               onOpenExamples={onOpenExamples}
               onClear={onClearCode}
-              onValidate={onValidate}
             />
           </div>
 
-          {/* Bottom Tabs: Memory & History */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 pb-1 text-xs">
-              <button
-                onClick={() => setBottomTab('memory')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors font-semibold ${
-                  bottomTab === 'memory'
-                    ? 'bg-purple-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                <span>Memoria (1 MiB)</span>
-              </button>
-
-              <button
-                onClick={() => setBottomTab('history')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors font-semibold ${
-                  bottomTab === 'history'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <HistoryIcon className="w-3.5 h-3.5" />
-                <span>Historial de Ejecución ({history.length})</span>
-              </button>
-            </div>
-
-            {bottomTab === 'memory' ? (
-              <MemoryPanel memory={memory} registers={registers} />
-            ) : (
-              <HistoryPanel history={history} onOpenComparison={onOpenComparison} />
-            )}
-          </div>
+          {/* SECTION 5: Resultados y Depuración (Código Máquina, Consola/Errores, Seguimiento) */}
+          <ResultsDebugPanel
+            instructions={instructions}
+            csSegment={registers.get('CS')}
+            executedLine={executedLine}
+            nextLine={nextLine}
+            lastStep={lastStep}
+            history={history}
+            consoleLogs={consoleLogs}
+            validationErrors={validationErrors}
+            runtimeError={errorMessage}
+            onClearConsole={onClearConsole}
+            onOpenComparison={onOpenComparison}
+          />
         </div>
 
-        {/* Right Column (5 cols): Registers + Flags */}
+        {/* SECTION 3: Procesador (Registros + FLAGS) (right 5 cols) */}
         <div className="col-span-12 lg:col-span-5 flex flex-col gap-3.5">
-          {/* Registers Panel */}
           <RegisterPanel
             registers={registers}
             radix={radix}
             onRadixChange={onRadixChange}
           />
 
-          {/* Flags Panel */}
           <FlagsPanel
             flags={flags}
             recentFlagDeltas={lastStep?.affectedFlags}
           />
         </div>
       </div>
+
+      {/* SECTION 4: Memoria y Pila (Full width for crisp HEX/DEC/ASCII table visibility) */}
+      <MemoryPanel
+        memory={memory}
+        registers={registers}
+        memoryVersion={memoryVersion}
+        onEditByte={onEditMemoryByte}
+      />
     </div>
   );
 };

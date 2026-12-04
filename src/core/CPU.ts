@@ -51,8 +51,15 @@ export class CPU {
     this.labelByteOffsets = result.labelByteOffsets;
 
     this.instructionIndexByOffset.clear();
+    const csVal = this.registers.get('CS');
     for (let i = 0; i < this.instructions.length; i++) {
-      this.instructionIndexByOffset.set(this.instructions[i].byteOffset, i);
+      const inst = this.instructions[i];
+      this.instructionIndexByOffset.set(inst.byteOffset, i);
+      // Load assembled machine code bytes into CS:byteOffset silently
+      for (let b = 0; b < inst.machineCode.length; b++) {
+        const phys = Memory.toPhysicalAddress(csVal, (inst.byteOffset + b) & 0xFFFF);
+        this.memory.loadByteSilent(phys, inst.machineCode[b]);
+      }
     }
 
     // Initialize data directives in Data Segment (DS)
@@ -126,6 +133,10 @@ export class CPU {
     this.registers.reset(false);
     this.flags.reset();
     this.memory.reset();
+    this.instructions = [];
+    this.labels.clear();
+    this.labelByteOffsets.clear();
+    this.instructionIndexByOffset.clear();
     this.currentInstructionIndex = 0;
     this.status = 'idle';
     this.errorMessage = undefined;
@@ -136,6 +147,7 @@ export class CPU {
   public resetRegistersOnly(): void {
     this.registers.reset(true);
     this.flags.reset();
+    this.errorMessage = undefined;
     if (this.instructions.length > 0) {
       this.currentInstructionIndex = 0;
       this.registers.set('IP', this.instructions[0].byteOffset);
@@ -1000,17 +1012,26 @@ export class CPU {
     return true;
   }
 
+  public editMemoryByte(physicalAddress: number, value: number): MemoryChange {
+    return this.memory.editByte(physicalAddress, value);
+  }
+
   public getSnapshot(): CPUStateSnapshot {
     const curInst = this.getCurrentInstruction();
+    const lastExecuted = this.history.length > 0 ? this.history[this.history.length - 1] : null;
     return {
       registers: this.registers.getRawValues(),
       flags: this.flags.getState(),
       ip: this.registers.get('IP'),
-      currentLine: curInst ? curInst.line : null,
-      nextLine: curInst ? curInst.line : null,
+      executedLine: lastExecuted ? lastExecuted.line : null,
+      currentLine: lastExecuted ? lastExecuted.line : (curInst ? curInst.line : null),
+      nextLine: curInst && this.status !== 'halted' ? curInst.line : null,
+      executedInstructionText: lastExecuted ? lastExecuted.instructionText : undefined,
+      nextInstructionText: curInst && this.status !== 'halted' ? curInst.rawText : undefined,
       status: this.status,
       stepCount: this.stepCount,
       errorMessage: this.errorMessage,
+      memoryVersion: this.memory.getVersion(),
     };
   }
 }

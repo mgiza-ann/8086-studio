@@ -11,26 +11,39 @@ import { History, GitCompare, ArrowRight, CornerDownRight, CheckCircle2 } from '
 interface HistoryPanelProps {
   history: HistoryStep[];
   onOpenComparison: () => void;
+  embedded?: boolean;
 }
 
-export const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, onOpenComparison }) => {
+export const HistoryPanel: React.FC<HistoryPanelProps> = ({ history, onOpenComparison, embedded = false }) => {
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm flex flex-col gap-3 font-sans h-full">
+    <div
+      className={
+        embedded
+          ? 'flex flex-col gap-2.5 font-sans'
+          : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm flex flex-col gap-3 font-sans h-full'
+      }
+    >
       {/* Header */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <History className="w-4 h-4" />
+        {!embedded ? (
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <History className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Historial de Ejecución ({history.length} pasos)
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Trazabilidad paso a paso, registros y memoria
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Historial de Ejecución ({history.length} pasos)
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Trazabilidad paso a paso, registros y memoria
-            </p>
-          </div>
-        </div>
+        ) : (
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            Registro cronológico de instrucciones ejecutadas ({history.length} paso{history.length !== 1 ? 's' : ''})
+          </span>
+        )}
 
         {/* State Comparison Button */}
         <button

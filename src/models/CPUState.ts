@@ -18,9 +18,13 @@ export interface CPUStateSnapshot {
   registers: RawRegistersState;
   flags: FlagsState;
   ip: number;
+  executedLine: number | null;
   currentLine: number | null;
   nextLine: number | null;
+  executedInstructionText?: string;
+  nextInstructionText?: string;
   status: ExecutionStatus;
   stepCount: number;
   errorMessage?: string;
+  memoryVersion: number;
 }

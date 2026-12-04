@@ -1,67 +1,73 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Component: AsmEditor - Dual Mode (Monaco Editor for Desktop + Responsive Touch-Enhanced Mobile Editor)
+ * Component: AsmEditor - Dual Mode (Monaco Desktop + Touch Mobile) with Executed/Next Highlighting & Live Step Tracker
  */
 
 import React, { useRef, useEffect } from 'react';
 import MonacoEditor, { OnMount } from '@monaco-editor/react';
 import { AsmFileService } from '../../services/AsmFileService';
+import { HistoryStep } from '../../models/HistoryStep';
+import { ParseError } from '../../core/Parser';
+import { toHex } from '../../utils/Formatters';
 import {
   Upload,
   Download,
   BookOpen,
   Trash2,
   Code2,
-  CheckCircle,
-  FileCode,
+  ArrowRight,
+  CheckCircle2,
+  Play,
+  AlertCircle,
 } from 'lucide-react';
 
 interface AsmEditorProps {
   code: string;
-  currentLine: number | null;
+  executedLine: number | null;
   nextLine: number | null;
+  nextInstructionText?: string;
+  lastStep: HistoryStep | null;
+  validationErrors: ParseError[];
   theme: 'dark' | 'light';
   isMobile: boolean;
   onCodeChange: (newCode: string) => void;
   onOpenExamples: () => void;
   onClear: () => void;
-  onValidate: () => void;
 }
 
 export const AsmEditor: React.FC<AsmEditorProps> = ({
   code,
-  currentLine,
+  executedLine,
   nextLine,
+  nextInstructionText,
+  lastStep,
+  validationErrors,
   theme,
   isMobile,
   onCodeChange,
   onOpenExamples,
   onClear,
-  onValidate,
 }) => {
   const editorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
   const decorationsRef = useRef<string[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // File import
   const handleImport = async () => {
     try {
       const fileData = await AsmFileService.importFile();
       if (fileData) {
         onCodeChange(fileData.content);
       }
-    } catch (err) {
-      alert('Error al cargar archivo.');
+    } catch {
+      // handled silently
     }
   };
 
-  // File export
   const handleExport = () => {
     AsmFileService.exportFile(code, 'programa_8086.asm');
   };
 
-  // Quick insertion bar on mobile
   const insertToken = (token: string) => {
     if (!textareaRef.current) return;
     const textarea = textareaRef.current;
@@ -76,12 +82,10 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
     }, 10);
   };
 
-  // Configure Monaco Editor
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
 
-    // Register 8086 language if not already registered
     if (!monaco.languages.getLanguages().some((l: any) => l.id === '8086asm')) {
       monaco.languages.register({ id: '8086asm' });
 
@@ -91,26 +95,29 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
         keywords: [
           'MOV', 'XCHG', 'LEA', 'ADD', 'ADC', 'SUB', 'SBB', 'MUL', 'IMUL', 'DIV', 'IDIV',
           'INC', 'DEC', 'NEG', 'AND', 'OR', 'XOR', 'NOT', 'TEST', 'CMP', 'JMP', 'JE', 'JZ',
-          'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JA', 'JBE', 'JG', 'JL', 'JGE', 'JLE', 'LOOP',
-          'LOOPE', 'LOOPNE', 'PUSH', 'POP', 'CALL', 'RET', 'SHL', 'SAL', 'SHR', 'SAR', 'ROL',
-          'ROR', 'NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI', 'CLD', 'STD', 'DB', 'DW', 'ORG',
-          'BYTE', 'WORD', 'PTR'
+          'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE', 'JG', 'JL', 'JGE', 'JLE', 'LOOP',
+          'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'PUSH', 'POP', 'CALL', 'RET', 'SHL', 'SAL',
+          'SHR', 'SAR', 'ROL', 'ROR', 'NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI', 'CLD', 'STD',
+          'DB', 'DW', 'ORG', 'BYTE', 'WORD', 'PTR',
         ],
         registers: [
           'AX', 'BX', 'CX', 'DX', 'AH', 'AL', 'BH', 'BL', 'CH', 'CL', 'DH', 'DL',
-          'CS', 'DS', 'SS', 'ES', 'SP', 'BP', 'SI', 'DI', 'IP'
+          'CS', 'DS', 'SS', 'ES', 'SP', 'BP', 'SI', 'DI', 'IP',
         ],
         tokenizer: {
           root: [
             [/;.*$/, 'comment'],
             [/^[a-zA-Z_@.][a-zA-Z0-9_@.]*:/, 'type.identifier'],
-            [/[a-zA-Z_@.][a-zA-Z0-9_@.]*/, {
-              cases: {
-                '@keywords': 'keyword',
-                '@registers': 'variable.predefined',
-                '@default': 'identifier'
-              }
-            }],
+            [
+              /[a-zA-Z_@.][a-zA-Z0-9_@.]*/,
+              {
+                cases: {
+                  '@keywords': 'keyword',
+                  '@registers': 'variable.predefined',
+                  '@default': 'identifier',
+                },
+              },
+            ],
             [/0[xX][0-9a-fA-F]+/, 'number.hex'],
             [/[0-9][0-9a-fA-F]*[hH]/, 'number.hex'],
             [/[01]+[bB]/, 'number.binary'],
@@ -118,34 +125,32 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
             [/'[^']*'/, 'string'],
             [/"[^"]*"/, 'string'],
             [/[[\]]/, 'delimiter.bracket'],
-            [/[,:]/, 'delimiter']
-          ]
-        }
+            [/[,:]/, 'delimiter'],
+          ],
+        },
       });
 
-      // Autocomplete completion provider
       monaco.languages.registerCompletionItemProvider('8086asm', {
-        provideCompletionItems: (model: any, position: any) => {
+        provideCompletionItems: () => {
           const suggestions = [
-            ...['MOV', 'ADD', 'SUB', 'INC', 'DEC', 'CMP', 'JMP', 'JE', 'JNE', 'LOOP', 'PUSH', 'POP', 'CALL', 'RET', 'HLT'].map(k => ({
+            ...['MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'INC', 'DEC', 'CMP', 'JMP', 'JE', 'JNE', 'JL', 'JG', 'LOOP', 'PUSH', 'POP', 'CALL', 'RET', 'LEA', 'XCHG', 'HLT'].map(k => ({
               label: k,
               kind: monaco.languages.CompletionItemKind.Keyword,
               insertText: k,
-              documentation: `Instrucción Intel 8086 ${k}`
+              documentation: `Instrucción Intel 8086 ${k}`,
             })),
-            ...['AX', 'BX', 'CX', 'DX', 'AH', 'AL', 'BH', 'BL', 'SP', 'BP', 'SI', 'DI'].map(r => ({
+            ...['AX', 'BX', 'CX', 'DX', 'AH', 'AL', 'BH', 'BL', 'CH', 'CL', 'DH', 'DL', 'SP', 'BP', 'SI', 'DI'].map(r => ({
               label: r,
               kind: monaco.languages.CompletionItemKind.Variable,
               insertText: r,
-              documentation: `Registro Intel 8086 ${r}`
-            }))
+              documentation: `Registro Intel 8086 ${r}`,
+            })),
           ];
           return { suggestions };
-        }
+        },
       });
     }
 
-    // Custom dark theme for 8086 Studio
     monaco.editor.defineTheme('8086-dark', {
       base: 'vs-dark',
       inherit: true,
@@ -157,56 +162,102 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
         { token: 'number.binary', foreground: 'f59e0b' },
         { token: 'number', foreground: 'f59e0b' },
         { token: 'string', foreground: 'a78bfa' },
-        { token: 'type.identifier', foreground: 'e879f9', fontStyle: 'bold' }
+        { token: 'type.identifier', foreground: 'e879f9', fontStyle: 'bold' },
       ],
       colors: {
         'editor.background': '#090d16',
         'editorLineNumber.foreground': '#334155',
         'editorLineNumber.activeForeground': '#38bdf8',
-        'editor.lineHighlightBackground': '#1e293b40',
+        'editor.lineHighlightBackground': '#1e293b35',
         'editorGutter.background': '#090d16',
-      }
+      },
     });
 
     monaco.editor.setTheme(theme === 'dark' ? '8086-dark' : 'vs');
   };
 
-  // Update line highlight decorations for next instruction (Blue) and executed line
+  // Update decorations: Executed (Green), Next (Blue), Errors (Red) + Monaco diagnostic markers
   useEffect(() => {
     if (!editorRef.current || !monacoRef.current) return;
     const editor = editorRef.current;
     const monaco = monacoRef.current;
+    const model = editor.getModel();
 
     const newDecorations: any[] = [];
 
+    // Highlight syntax/compile errors in Red
+    if (validationErrors.length > 0) {
+      for (const err of validationErrors) {
+        newDecorations.push({
+          range: new monaco.Range(err.line, 1, err.line, 1),
+          options: {
+            isWholeLine: true,
+            className: 'asm-line-error',
+            glyphMarginClassName: 'asm-glyph-error',
+            hoverMessage: { value: `**Error:** ${err.message}` },
+          },
+        });
+      }
+      if (model) {
+        monaco.editor.setModelMarkers(
+          model,
+          '8086asm',
+          validationErrors.map(err => ({
+            startLineNumber: err.line,
+            startColumn: 1,
+            endLineNumber: err.line,
+            endColumn: model.getLineMaxColumn(Math.min(err.line, model.getLineCount())),
+            message: err.message,
+            severity: monaco.MarkerSeverity.Error,
+          }))
+        );
+      }
+    } else if (model) {
+      monaco.editor.setModelMarkers(model, '8086asm', []);
+    }
+
+    // Highlight last executed instruction in Green
+    if (executedLine && executedLine > 0 && executedLine !== nextLine) {
+      newDecorations.push({
+        range: new monaco.Range(executedLine, 1, executedLine, 1),
+        options: {
+          isWholeLine: true,
+          className: 'asm-line-executed',
+          glyphMarginClassName: 'asm-glyph-executed',
+          hoverMessage: { value: lastStep ? `**Ejecutada:** ${lastStep.explanation}` : 'Instrucción ejecutada' },
+        },
+      });
+    }
+
+    // Highlight next instruction in Blue
     if (nextLine && nextLine > 0) {
       newDecorations.push({
         range: new monaco.Range(nextLine, 1, nextLine, 1),
         options: {
           isWholeLine: true,
-          className: 'bg-blue-500/20 border-l-4 border-l-blue-500',
-          glyphMarginClassName: 'text-blue-400 font-bold',
-        }
+          className: 'asm-line-next',
+          glyphMarginClassName: 'asm-glyph-next',
+          hoverMessage: { value: '**Próxima instrucción a ejecutar**' },
+        },
       });
     }
 
     decorationsRef.current = editor.deltaDecorations(decorationsRef.current, newDecorations);
 
-    // Auto-scroll to visible line
-    if (nextLine && nextLine > 0) {
-      editor.revealLineInCenterIfOutsideViewport(nextLine);
+    const focusLine = nextLine || executedLine;
+    if (focusLine && focusLine > 0) {
+      editor.revealLineInCenterIfOutsideViewport(focusLine);
     }
-  }, [nextLine, currentLine]);
+  }, [executedLine, nextLine, validationErrors, lastStep]);
 
-  // Update Monaco theme on theme switch
   useEffect(() => {
     if (monacoRef.current) {
       monacoRef.current.editor.setTheme(theme === 'dark' ? '8086-dark' : 'vs');
     }
   }, [theme]);
 
-  // Split lines for mobile editor
   const codeLines = code.split('\n');
+  const errorLinesSet = new Set(validationErrors.map(e => e.line));
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col h-full font-sans">
@@ -218,17 +269,22 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>Editor Ensamblador 8086</span>
+              <span>Editor Assembly 8086</span>
               <span className="text-[10px] bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 px-1.5 py-0.2 rounded font-mono">
                 ASM
               </span>
+              {validationErrors.length > 0 && (
+                <span className="flex items-center gap-1 text-[10px] bg-rose-500/15 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 rounded font-semibold">
+                  <AlertCircle className="w-3 h-3" />
+                  {validationErrors.length} error{validationErrors.length !== 1 ? 'es' : ''}
+                </span>
+              )}
             </h2>
           </div>
         </div>
 
-        {/* Action Buttons: Examples, Import, Export, Clear, Validate */}
+        {/* Single Examples Button + Import + Export + Clear */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Library of Examples Button */}
           <button
             onClick={onOpenExamples}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-black font-semibold text-xs shadow-sm transition-colors"
@@ -238,7 +294,6 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
             <span>Ejemplos</span>
           </button>
 
-          {/* Import ASM */}
           <button
             onClick={handleImport}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
@@ -248,7 +303,6 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
             <span className="hidden sm:inline">Cargar</span>
           </button>
 
-          {/* Export / Download ASM */}
           <button
             onClick={handleExport}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
@@ -258,10 +312,9 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
             <span className="hidden sm:inline">Descargar</span>
           </button>
 
-          {/* Clear Editor */}
           <button
             onClick={onClear}
-            className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 transition-colors"
+            className="p-1.5 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 transition-colors"
             title="Limpiar editor"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -270,11 +323,9 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
       </div>
 
       {/* Editor Content Area */}
-      <div className="relative flex-1 min-h-[360px] sm:min-h-[460px]">
+      <div className="relative flex-1 min-h-[280px] sm:min-h-[340px]">
         {isMobile ? (
-          /* Mobile Friendly Touch Code Editor */
           <div className="flex flex-col h-full bg-[#090d16] text-slate-100 font-mono text-xs">
-            {/* Quick Mobile Touch Insert Bar */}
             <div className="flex items-center gap-1 p-1.5 bg-slate-900 border-b border-slate-800 overflow-x-auto text-[11px] no-scrollbar">
               {['MOV', 'ADD', 'SUB', 'CMP', 'JMP', 'LOOP', 'AX', 'BX', 'CX', 'DX', '[', ']', ',', ';'].map(token => (
                 <button
@@ -287,25 +338,30 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
               ))}
             </div>
 
-            {/* Mobile Code Area with Line Highlighting */}
             <div className="relative flex-1 p-2 overflow-auto">
-              {/* Overlay Line Highlights */}
               <div className="absolute inset-0 pointer-events-none p-2 font-mono text-xs leading-5">
                 {codeLines.map((_, idx) => {
                   const lineNum = idx + 1;
+                  const isErr = errorLinesSet.has(lineNum);
                   const isNext = lineNum === nextLine;
+                  const isExec = lineNum === executedLine;
                   return (
                     <div
                       key={idx}
                       className={`h-5 w-full ${
-                        isNext ? 'bg-blue-500/25 border-l-4 border-l-blue-400' : ''
+                        isErr
+                          ? 'bg-rose-500/25 border-l-4 border-l-rose-500'
+                          : isNext
+                          ? 'bg-blue-500/25 border-l-4 border-l-blue-400'
+                          : isExec
+                          ? 'bg-emerald-500/20 border-l-4 border-l-emerald-400'
+                          : ''
                       }`}
                     />
                   );
                 })}
               </div>
 
-              {/* Native Mobile Textarea with line numbers */}
               <div className="relative z-10 flex">
                 <div className="select-none text-right pr-2 text-slate-600 font-mono text-xs leading-5">
                   {codeLines.map((_, i) => (
@@ -320,13 +376,12 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
                   autoCapitalize="off"
                   autoComplete="off"
                   autoCorrect="off"
-                  className="flex-1 bg-transparent resize-none outline-none font-mono text-xs text-slate-100 leading-5 caret-cyan-400 min-h-[300px]"
+                  className="flex-1 bg-transparent resize-none outline-none font-mono text-xs text-slate-100 leading-5 caret-cyan-400 min-h-[260px]"
                 />
               </div>
             </div>
           </div>
         ) : (
-          /* Desktop Monaco Editor */
           <MonacoEditor
             height="100%"
             language="8086asm"
@@ -342,7 +397,8 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
               wordWrap: 'on',
               lineNumbers: 'on',
               lineNumbersMinChars: 3,
-              renderLineHighlight: 'all',
+              glyphMargin: true,
+              renderLineHighlight: 'line',
               automaticLayout: true,
               tabSize: 4,
               suggestOnTriggerCharacters: true,
@@ -351,20 +407,74 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
         )}
       </div>
 
-      {/* Editor Footer Info Bar */}
-      <div className="bg-slate-50 dark:bg-slate-950 px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between font-mono">
-        <div className="flex items-center gap-3">
-          <span>{codeLines.length} líneas</span>
-          <span>{code.length} caracteres</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {nextLine && (
-            <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-              Próxima: Línea {nextLine}
-            </span>
-          )}
-        </div>
+      {/* Live Instruction Highlighting & Step Explanation Bar */}
+      <div className="bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-col gap-1.5 text-xs">
+        {lastStep ? (
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                  Ejecutada (L{lastStep.line}):
+                </span>
+                <code className="font-mono font-bold text-slate-900 dark:text-slate-100 bg-emerald-500/10 px-1.5 py-0.2 rounded">
+                  {lastStep.instructionText}
+                </code>
+              </div>
+
+              {nextLine && nextInstructionText && (
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <Play className="w-3 h-3 text-blue-500 fill-current shrink-0" />
+                  <span className="font-semibold text-blue-600 dark:text-blue-400">
+                    Siguiente (L{nextLine}):
+                  </span>
+                  <code className="font-mono text-slate-700 dark:text-slate-300 bg-blue-500/10 px-1.5 py-0.2 rounded">
+                    {nextInstructionText}
+                  </code>
+                </div>
+              )}
+            </div>
+
+            {/* Brief explanation + changed registers inline */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+              <span>{lastStep.explanation}</span>
+              {lastStep.affectedRegisters.length > 0 && (
+                <div className="flex items-center gap-1 flex-wrap font-mono">
+                  {lastStep.affectedRegisters.map(d => (
+                    <span
+                      key={d.register}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold"
+                    >
+                      {d.register}: <span className="line-through opacity-60">{toHex(d.oldValue, 4)}</span>
+                      <ArrowRight className="w-2.5 h-2.5" />
+                      {toHex(d.newValue, 4)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-3 font-mono">
+              <span>{codeLines.length} líneas</span>
+              <span>{code.length} caracteres</span>
+            </div>
+            {nextLine && nextInstructionText ? (
+              <div className="flex items-center gap-1.5">
+                <Play className="w-3 h-3 text-blue-500 fill-current" />
+                <span className="font-semibold text-blue-600 dark:text-blue-400">
+                  Próxima (L{nextLine}):
+                </span>
+                <code className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-blue-500/10 px-1.5 py-0.2 rounded">
+                  {nextInstructionText}
+                </code>
+              </div>
+            ) : (
+              <span>Listo para escribir y ejecutar código ensamblador Intel 8086</span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Component: ControlToolbar - Interactive execution controls and speed settings
+ * Component: ControlToolbar - Section 1: Execution Controls, Validation & Auto-Run Speed
  */
 
 import React from 'react';
@@ -13,7 +13,6 @@ import {
   Square,
   RefreshCw,
   CheckCircle,
-  Trash2,
   Gauge,
   AlertTriangle,
   StopCircle,
@@ -29,7 +28,6 @@ interface ControlToolbarProps {
   onStepBackward: () => void;
   onStop: () => void;
   onReset: () => void;
-  onClearCode: () => void;
   onValidate: () => void;
   onSpeedChange: (speed: number) => void;
 }
@@ -44,7 +42,6 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
   onStepBackward,
   onStop,
   onReset,
-  onClearCode,
   onValidate,
   onSpeedChange,
 }) => {
@@ -54,7 +51,6 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5 font-sans">
       {/* Primary Execution Buttons */}
       <div className="flex items-center gap-1.5 flex-wrap">
-        {/* Run / Pause */}
         {!isRunning ? (
           <button
             onClick={onRun}
@@ -75,7 +71,6 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
           </button>
         )}
 
-        {/* Step Forward */}
         <button
           onClick={onStepForward}
           disabled={isRunning}
@@ -86,7 +81,6 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
           <span>Paso a paso</span>
         </button>
 
-        {/* Step Backward */}
         <button
           onClick={onStepBackward}
           disabled={isRunning}
@@ -97,7 +91,6 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
           <span>Retroceder</span>
         </button>
 
-        {/* Stop */}
         <button
           onClick={onStop}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-600 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors active:scale-95"
@@ -107,20 +100,28 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
           <span>Detener</span>
         </button>
 
-        {/* Reset Registers */}
         <button
           onClick={onReset}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors active:scale-95"
-          title="Reiniciar registros y memoria al estado inicial"
+          title="Reiniciar registros, banderas y memoria al estado inicial"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Reiniciar</span>
         </button>
+
+        {/* Validate Code (separate from Run) */}
+        <button
+          onClick={onValidate}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs font-semibold transition-colors active:scale-95"
+          title="Validar sintaxis, operandos y etiquetas sin ejecutar"
+        >
+          <CheckCircle className="w-3.5 h-3.5 text-cyan-500" />
+          <span>Validar</span>
+        </button>
       </div>
 
-      {/* Secondary Controls & Status */}
+      {/* Speed Control (for Auto-Run) & Execution Status */}
       <div className="flex items-center gap-3 flex-wrap">
-        {/* Speed Slider */}
         <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
           <Gauge className="w-3.5 h-3.5 text-slate-500" />
           <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Velocidad:</span>
@@ -138,27 +139,7 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
           </span>
         </div>
 
-        {/* Validate Code Button */}
-        <button
-          onClick={onValidate}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
-          title="Validar sintaxis y operandos"
-        >
-          <CheckCircle className="w-3.5 h-3.5 text-cyan-500" />
-          <span>Validar</span>
-        </button>
-
-        {/* Clear Code Button */}
-        <button
-          onClick={onClearCode}
-          className="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-500 hover:text-rose-600 transition-colors text-xs"
-          title="Limpiar código del editor"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Limpiar</span>
-        </button>
-
-        {/* Execution Status Badge */}
+        {/* Status Indicator */}
         <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-800">
           {status === 'running' && (
             <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
@@ -186,7 +167,7 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
           )}
           {status === 'error' && (
             <span
-              className="flex items-center gap-1 text-[11px] font-semibold text-rose-500 cursor-pointer"
+              className="flex items-center gap-1 text-[11px] font-semibold text-rose-500"
               title={errorMessage}
             >
               <AlertTriangle className="w-3.5 h-3.5" />

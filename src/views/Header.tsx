@@ -1,23 +1,21 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * View: Header Navigation Bar with Theme Toggle & Modals Controls
+ * View: Header Navigation Bar (Clean & Simplified — Reference Guide + Theme Toggle)
  */
 
 import React from 'react';
-import { Cpu, Sun, Moon, BookOpen, HelpCircle, Sparkles } from 'lucide-react';
+import { Cpu, Sun, Moon, BookOpen } from 'lucide-react';
 
 interface HeaderProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   onOpenReference: () => void;
-  onOpenExamples: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   theme,
   onToggleTheme,
   onOpenReference,
-  onOpenExamples,
 }) => {
   return (
     <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 font-sans">
@@ -33,37 +31,26 @@ export const Header: React.FC<HeaderProps> = ({
                 8086 <span className="text-cyan-500">STUDIO</span>
               </h1>
               <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
-                Simulador Interactivo
+                Simulador Educativo
               </span>
             </div>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">
-              Arquitectura de computadores, registros, banderas y memoria en tiempo real
+              Editor Assembly · Procesador · Memoria y Pila · Código Máquina y Depuración
             </p>
           </div>
         </div>
 
-        {/* Action Buttons: Examples, Reference, Theme Toggle */}
+        {/* Action Buttons: Reference Help + Theme Toggle */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Examples button */}
-          <button
-            onClick={onOpenExamples}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-cyan-500" />
-            <span className="hidden sm:inline">Ejemplos</span>
-          </button>
-
-          {/* Reference Guide button */}
           <button
             onClick={onOpenReference}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors"
-            title="Guía de instrucciones y arquitectura"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors"
+            title="Abrir ventana de ayuda y referencia de instrucciones 8086"
           >
             <BookOpen className="w-3.5 h-3.5 text-blue-500" />
-            <span className="hidden sm:inline">Referencia</span>
+            <span>Referencia</span>
           </button>
 
-          {/* Dark / Light Mode Switch */}
           <button
             onClick={onToggleTheme}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
