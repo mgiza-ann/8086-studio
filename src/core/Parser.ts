@@ -15,6 +15,7 @@ export interface ParseError {
 }
 
 export interface ParseResult {
+  programName?: string;
   instructions: Instruction[];
   dataDirectives: DataDirective[];
   labels: Map<string, number>;           // Label -> Instruction index
@@ -246,6 +247,7 @@ export class Parser {
 
     let currentByteOffset = 0x0000;
     let pendingLabel: string | undefined;
+    let programName: string | undefined;
 
     // --- PASS 1: Parse instructions, directives, labels & compute byte offsets ---
     for (const lineObj of lines) {
@@ -253,6 +255,21 @@ export class Parser {
       if (!cleanedText) continue;
 
       let workingText = cleanedText;
+
+      // Check emu8086 / MASM metadata directives: NAME "prog", TITLE ..., #make_COM#, END
+      const nameMatch = workingText.match(/^NAME\s+["']?([^"']+)["']?$/i);
+      if (nameMatch) {
+        programName = nameMatch[1].trim();
+        continue;
+      }
+
+      if (/^TITLE\s+.+$/i.test(workingText) || /^#make_[a-zA-Z0-9_]+#$/i.test(workingText)) {
+        continue;
+      }
+
+      if (/^END(?:\s+[a-zA-Z_@.][a-zA-Z0-9_@.]*)?$/i.test(workingText)) {
+        break;
+      }
 
       // Check for label at start of line: "label:"
       const labelMatch = workingText.match(/^([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s*:\s*(.*)$/);
@@ -404,6 +421,7 @@ export class Parser {
     }
 
     return {
+      programName,
       instructions,
       dataDirectives,
       labels,

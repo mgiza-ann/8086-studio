@@ -29,6 +29,7 @@ export class CPU {
   private errorMessage?: string;
   private history: HistoryStep[] = [];
   private stepCount: number = 0;
+  private callDepth: number = 0;
 
   constructor() {
     this.registers = new Registers();
@@ -142,6 +143,7 @@ export class CPU {
     this.errorMessage = undefined;
     this.history = [];
     this.stepCount = 0;
+    this.callDepth = 0;
   }
 
   public resetRegistersOnly(): void {
@@ -157,6 +159,7 @@ export class CPU {
     }
     this.history = [];
     this.stepCount = 0;
+    this.callDepth = 0;
     this.memory.clearRecentlyModified();
   }
 
@@ -632,23 +635,32 @@ export class CPU {
           const targetLabel = (ops[0].value as string).toUpperCase();
           if (!this.labels.has(targetLabel)) throw new Error(`Etiqueta de destino no encontrada en CALL: ${ops[0].value}`);
           // Push return address (next IP) onto stack
-          this.push(nextIP, memoryChanges);
+          const returnIP = nextIP;
+          this.push(returnIP, memoryChanges);
+          this.callDepth++;
           jumpTargetIndex = this.labels.get(targetLabel)!;
           nextIP = this.instructions[jumpTargetIndex].byteOffset;
-          explanation = `Llamada a procedimiento en ${targetLabel} (guarda retorno ${toHex(nextIP, 4)} en la pila)`;
+          explanation = `Llamada a procedimiento en ${targetLabel} (guarda retorno ${toHex(returnIP, 4)} en la pila)`;
           break;
         }
 
         case 'RET': {
           const retIP = this.pop();
           nextIP = retIP;
-          if (this.instructionIndexByOffset.has(retIP)) {
-            jumpTargetIndex = this.instructionIndexByOffset.get(retIP)!;
+          if (this.callDepth > 0) {
+            this.callDepth--;
+            if (this.instructionIndexByOffset.has(retIP)) {
+              jumpTargetIndex = this.instructionIndexByOffset.get(retIP)!;
+            } else {
+              jumpTargetIndex = this.instructions.length;
+            }
+            explanation = `Retorno de procedimiento: recupera IP = ${toHex(retIP, 4)} desde la pila`;
           } else {
-            // Check if end of program
+            // Top-level RET (standard .COM / emu8086 program termination)
             jumpTargetIndex = this.instructions.length;
+            this.status = 'halted';
+            explanation = `Retorno al sistema (fin de programa .COM): desapila IP = ${toHex(retIP, 4)} y detiene la ejecución`;
           }
-          explanation = `Retorno de procedimiento: recupera IP = ${toHex(retIP, 4)} desde la pila`;
           break;
         }
 
@@ -983,6 +995,11 @@ export class CPU {
 
     const lastStep = this.history.pop()!;
     this.stepCount = Math.max(0, this.stepCount - 1);
+    this.callDepth = this.history.reduce((depth, s) => {
+      if (s.opcode === 'CALL') return depth + 1;
+      if (s.opcode === 'RET') return Math.max(0, depth - 1);
+      return depth;
+    }, 0);
 
     // Restore registers
     this.registers.setRawValues(lastStep.snapshot.registers as any);

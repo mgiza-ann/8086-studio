@@ -114,4 +114,47 @@ describe('Execution Line Highlighting & Direct Memory Editing', () => {
     expect(cpu.memory.isEverModified(physical)).toBe(true);
     expect(cpu.memory.isRecentlyModified(physical)).toBe(true);
   });
+
+  it('executes emu8086 .COM style program with name, org 100h, and top-level ret', () => {
+    const code = `
+name "ejemplo1"
+
+org 100h
+
+mov al, 5       ; bin=00000101b
+mov bl, 0Ah     ; hex=0Ah or 10h=00001010b
+
+add bl, al      ; 5 + 10 = 15
+
+ret
+`;
+    const parsed = Parser.parse(code);
+    expect(parsed.errors.length).toBe(0);
+    expect(parsed.programName).toBe('ejemplo1');
+    expect(parsed.instructions.length).toBe(4);
+    expect(parsed.instructions[0].byteOffset).toBe(0x0100);
+    expect(parsed.instructions[0].machineCodeHex).toBe('B0 05');
+    expect(parsed.instructions[1].machineCodeHex).toBe('B3 0A');
+    expect(parsed.instructions[2].machineCodeHex).toBe('00 C3');
+    expect(parsed.instructions[3].machineCodeHex).toBe('C3');
+
+    const cpu = new CPU();
+    const loaded = cpu.loadProgram(code);
+    expect(loaded.success).toBe(true);
+    expect(cpu.registers.get('IP')).toBe(0x0100);
+
+    cpu.step(); // mov al, 5
+    expect(cpu.registers.get('AL')).toBe(5);
+    cpu.step(); // mov bl, 0Ah
+    expect(cpu.registers.get('BL')).toBe(10);
+    cpu.step(); // add bl, al
+    expect(cpu.registers.get('BL')).toBe(15);
+    expect(cpu.registers.get('BX')).toBe(0x000F);
+    expect(cpu.flags.get('PF')).toBe(true); // 00001111 has 4 ones (even parity)
+    expect(cpu.flags.get('ZF')).toBe(false);
+    expect(cpu.flags.get('CF')).toBe(false);
+
+    cpu.step(); // ret (program termination)
+    expect(cpu.getStatus()).toBe('halted');
+  });
 });
