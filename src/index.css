@@ -25,6 +25,11 @@
   border-left: 4px solid #f43f5e !important;
 }
 
+.asm-line-selected {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  border-left: 4px solid #f59e0b !important;
+}
+
 .asm-glyph-executed::before {
   content: '✓';
   color: #10b981;

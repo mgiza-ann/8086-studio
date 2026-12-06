@@ -1,6 +1,6 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Core: Assembly Parser, Semantic Validator, Two-Pass Label Resolution & Machine Code Generation
+ * Core: Assembly Parser, SymbolTable Integration, Semantic Validator & Two-Pass Machine Code Generation
  */
 
 import { Instruction, Operand, MemoryOperand, DataDirective } from '../models/Instruction';
@@ -8,6 +8,7 @@ import { RegisterName, SegmentReg, REGISTER_METADATA } from '../models/Registers
 import { isRegister, parseNumberLiteral } from '../utils/Validators';
 import { Lexer } from './Lexer';
 import { MachineCodeEncoder } from './MachineCodeEncoder';
+import { SymbolTable, VariableDataType } from './SymbolTable';
 
 export interface ParseError {
   line: number;
@@ -18,8 +19,9 @@ export interface ParseResult {
   programName?: string;
   instructions: Instruction[];
   dataDirectives: DataDirective[];
+  symbolTable: SymbolTable;
   labels: Map<string, number>;           // Label -> Instruction index
-  labelByteOffsets: Map<string, number>; // Label -> Byte offset
+  labelByteOffsets: Map<string, number>; // Label/Var -> Byte offset
   errors: ParseError[];
 }
 
@@ -29,7 +31,7 @@ const ONE_OP_INSTRUCTIONS = new Set([
   'JMP', 'JE', 'JZ', 'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE',
   'JG', 'JL', 'JGE', 'JLE', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'CALL',
 ]);
-const ONE_OR_TWO_OP_INSTRUCTIONS = new Set(['SHL', 'SAL', 'SHR', 'SAR', 'ROL', 'ROR']);
+const ONE_OR_TWO_OP_INSTRUCTIONS = new Set(['SHL', 'SAL', 'SHR', 'SAR', 'ROL', 'ROR', 'RCL', 'RCR']);
 const TWO_OP_INSTRUCTIONS = new Set([
   'MOV', 'XCHG', 'LEA', 'ADD', 'ADC', 'SUB', 'SBB', 'AND', 'OR', 'XOR', 'TEST', 'CMP',
 ]);
@@ -37,18 +39,20 @@ const BRANCH_INSTRUCTIONS = new Set([
   'JMP', 'JE', 'JZ', 'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE',
   'JG', 'JL', 'JGE', 'JLE', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'CALL',
 ]);
+const INVALID_MEM_REGS = new Set([
+  'AX', 'CX', 'DX', 'SP', 'IP', 'AL', 'AH', 'BL', 'BH', 'CL', 'CH', 'DL', 'DH', 'CS', 'DS', 'SS', 'ES',
+]);
 
 export class Parser {
   /**
    * Parses memory operand string like:
    * "BYTE PTR [BX+SI+4]" or "ES:[BX]" or "[1000H]" or "[BP-2]"
    */
-  public static parseMemoryOperand(text: string): MemoryOperand | null {
+  public static parseMemoryOperand(text: string, lineNumber?: number, errors?: ParseError[]): MemoryOperand | null {
     let clean = text.trim();
     let sizeSpecifier: 'BYTE' | 'WORD' | undefined;
     let segmentOverride: SegmentReg | undefined;
 
-    // Check size specifiers
     if (/^BYTE\s+(?:PTR\s+)?/i.test(clean)) {
       sizeSpecifier = 'BYTE';
       clean = clean.replace(/^BYTE\s+(?:PTR\s+)?/i, '').trim();
@@ -57,7 +61,6 @@ export class Parser {
       clean = clean.replace(/^WORD\s+(?:PTR\s+)?/i, '').trim();
     }
 
-    // Check segment override: e.g. ES:[...]
     const segMatch = clean.match(/^([CDEScs]{2}):/i);
     if (segMatch) {
       const segStr = segMatch[1].toUpperCase();
@@ -67,7 +70,6 @@ export class Parser {
       }
     }
 
-    // Must be enclosed in brackets [...]
     if (!clean.startsWith('[') || !clean.endsWith(']')) {
       return null;
     }
@@ -75,7 +77,6 @@ export class Parser {
     const inside = clean.slice(1, -1).trim();
     if (!inside) return null;
 
-    // Direct number e.g. [1234h]
     const numDirect = parseNumberLiteral(inside);
     if (numDirect !== null) {
       return {
@@ -86,7 +87,6 @@ export class Parser {
       };
     }
 
-    // Parse tokens inside brackets: split by + or - while keeping sign
     const tokens = inside.match(/[+-]?[^+-]+/g) || [];
     let baseReg: 'BX' | 'BP' | undefined;
     let indexReg: 'SI' | 'DI' | undefined;
@@ -105,13 +105,32 @@ export class Parser {
 
       const upper = tok.toUpperCase();
       if (upper === 'BX') {
+        if (baseReg && errors && lineNumber) {
+          errors.push({ line: lineNumber, message: `Modo de direccionamiento inválido: no se pueden combinar ${baseReg} y BX en 8086.` });
+        }
         baseReg = 'BX';
       } else if (upper === 'BP') {
+        if (baseReg && errors && lineNumber) {
+          errors.push({ line: lineNumber, message: `Modo de direccionamiento inválido: no se pueden combinar ${baseReg} y BP en 8086.` });
+        }
         baseReg = 'BP';
       } else if (upper === 'SI') {
+        if (indexReg && errors && lineNumber) {
+          errors.push({ line: lineNumber, message: `Modo de direccionamiento inválido: no se pueden combinar ${indexReg} y SI en 8086.` });
+        }
         indexReg = 'SI';
       } else if (upper === 'DI') {
+        if (indexReg && errors && lineNumber) {
+          errors.push({ line: lineNumber, message: `Modo de direccionamiento inválido: no se pueden combinar ${indexReg} y DI en 8086.` });
+        }
         indexReg = 'DI';
+      } else if (INVALID_MEM_REGS.has(upper)) {
+        if (errors && lineNumber) {
+          errors.push({
+            line: lineNumber,
+            message: `Registro "${upper}" no permitido para direccionamiento indirecto en Intel 8086 (solo BX, BP, SI, DI).`,
+          });
+        }
       } else {
         const val = parseNumberLiteral(tok);
         if (val !== null) {
@@ -134,15 +153,36 @@ export class Parser {
   }
 
   /**
-   * Parses a single operand token into an Operand object
+   * Parses a single operand token into an Operand object, aware of pre-scanned EQU constants & DB/DW variables
    */
-  public static parseOperand(token: string): Operand {
+  public static parseOperand(
+    token: string,
+    knownVariables?: Map<string, VariableDataType>,
+    knownConstants?: Map<string, number>,
+    lineNumber?: number,
+    errors?: ParseError[]
+  ): Operand {
     const trimmed = token.trim();
 
-    // Check memory operand
+    // Explicit OFFSET symbol (always resolves to address/label, not memory content)
+    const offsetMatch = trimmed.match(/^OFFSET\s+([a-zA-Z_@.][a-zA-Z0-9_@.]*)$/i);
+    if (offsetMatch) {
+      return {
+        type: 'label',
+        value: offsetMatch[1].trim(),
+        size: 'WORD',
+      };
+    }
+
+    // Memory operand with brackets [...]
     if (trimmed.includes('[') && trimmed.includes(']')) {
-      const mem = Parser.parseMemoryOperand(trimmed);
+      const mem = Parser.parseMemoryOperand(trimmed, lineNumber, errors);
       if (mem) {
+        // Resolve EQU constant inside displacement if referenced as labelRef
+        if (mem.labelRef && knownConstants?.has(mem.labelRef.toUpperCase())) {
+          mem.displacement += knownConstants.get(mem.labelRef.toUpperCase())!;
+          mem.labelRef = undefined;
+        }
         return {
           type: 'memory',
           value: mem,
@@ -151,7 +191,7 @@ export class Parser {
       }
     }
 
-    // Check register
+    // Register
     if (isRegister(trimmed)) {
       const reg = trimmed.toUpperCase() as RegisterName;
       const meta = REGISTER_METADATA[reg];
@@ -162,7 +202,7 @@ export class Parser {
       };
     }
 
-    // Check numeric literal
+    // Numeric literal
     const num = parseNumberLiteral(trimmed);
     if (num !== null) {
       return {
@@ -171,7 +211,34 @@ export class Parser {
       };
     }
 
-    // Otherwise, treat as label or symbol
+    const upper = trimmed.toUpperCase();
+
+    // EQU constant -> immediate
+    if (knownConstants?.has(upper)) {
+      return {
+        type: 'immediate',
+        value: knownConstants.get(upper)!,
+      };
+    }
+
+    // Declared DB/DW/LABEL variable -> direct memory reference (e.g., MOV AL, dataA)
+    if (knownVariables?.has(upper)) {
+      const varType = knownVariables.get(upper)!;
+      const sizeSpecifier: 'BYTE' | 'WORD' = varType === 'DB' ? 'BYTE' : 'WORD';
+      const memOp: MemoryOperand = {
+        displacement: 0,
+        sizeSpecifier,
+        labelRef: trimmed,
+        rawString: trimmed,
+      };
+      return {
+        type: 'memory',
+        value: memOp,
+        size: sizeSpecifier,
+      };
+    }
+
+    // Otherwise, treat as label or unresolved symbol
     return {
       type: 'label',
       value: trimmed,
@@ -179,7 +246,7 @@ export class Parser {
   }
 
   /**
-   * Validates opcode and operand count against Intel 8086 rules
+   * Validates opcode, operand counts, register compatibility & Intel 8086 restrictions
    */
   private static validateInstructionSyntax(
     opcode: string,
@@ -224,6 +291,16 @@ export class Parser {
         errors.push({ line: lineNumber, message: `Intel 8086 no permite operaciones memoria a memoria directamente en ${opcode}.` });
         return false;
       }
+      // Check register-to-register or register-to-typed-memory size mismatch (except LEA which always takes reg16 + mem)
+      if (opcode !== 'LEA' && operands[0].size && operands[1].size && operands[0].size !== operands[1].size) {
+        if (operands[1].type !== 'immediate') {
+          errors.push({
+            line: lineNumber,
+            message: `Incompatibilidad de tamaño en ${opcode}: destino es ${operands[0].size} (${operands[0].size === 'BYTE' ? '8 bits' : '16 bits'}) y origen es ${operands[1].size} (${operands[1].size === 'BYTE' ? '8 bits' : '16 bits'}).`,
+          });
+          return false;
+        }
+      }
       return true;
     }
 
@@ -235,28 +312,79 @@ export class Parser {
   }
 
   /**
-   * Two-pass assembly parser with machine code generation
+   * Multi-pass Intel 8086 assembly parser with SymbolTable & MachineCodeEncoder
    */
   public static parse(sourceCode: string): ParseResult {
     const lines = Lexer.processLines(sourceCode);
     const instructions: Instruction[] = [];
     const dataDirectives: DataDirective[] = [];
-    const labels = new Map<string, number>();
-    const labelByteOffsets = new Map<string, number>();
+    const symbolTable = new SymbolTable();
     const errors: ParseError[] = [];
+
+    // --- PRE-SCAN PASS: Discover EQU constants & DB/DW/LABEL variable names for forward references ---
+    const knownVariables = new Map<string, VariableDataType>();
+    const knownConstants = new Map<string, number>();
+
+    for (const lineObj of lines) {
+      const { cleanedText, lineNumber } = lineObj;
+      if (!cleanedText) continue;
+
+      if (/^END(?:\s+[a-zA-Z_@.][a-zA-Z0-9_@.]*)?$/i.test(cleanedText)) break;
+
+      // EQU directive: "CONST EQU 10"
+      const equMatch = cleanedText.match(/^([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s+EQU\s+(.+)$/i);
+      if (equMatch) {
+        const constName = equMatch[1].trim();
+        const constVal = parseNumberLiteral(equMatch[2].trim());
+        if (constVal !== null) {
+          knownConstants.set(constName.toUpperCase(), constVal);
+          symbolTable.defineConstant(constName, constVal, lineNumber);
+        } else {
+          errors.push({ line: lineNumber, message: `Valor constante inválido en directiva EQU: "${equMatch[2]}"` });
+        }
+        continue;
+      }
+
+      // LABEL directive: "alias LABEL BYTE" or "alias LABEL WORD"
+      const lblDirMatch = cleanedText.match(/^([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s+LABEL\s+(BYTE|WORD)$/i);
+      if (lblDirMatch) {
+        const aliasName = lblDirMatch[1].trim();
+        const aliasType: VariableDataType = lblDirMatch[2].toUpperCase() === 'BYTE' ? 'DB' : 'DW';
+        knownVariables.set(aliasName.toUpperCase(), aliasType);
+        continue;
+      }
+
+      // Data directives: "dataA DB 5" or "dataA: DB 5"
+      let textNoLabel = cleanedText;
+      let prefixLabel: string | undefined;
+      const lm = textNoLabel.match(/^([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s*:\s*(.*)$/);
+      if (lm) {
+        prefixLabel = lm[1].trim();
+        textNoLabel = lm[2].trim();
+      }
+      const dm = textNoLabel.match(/^(?:([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s+)?(DB|DW)\s+(.+)$/i);
+      if (dm) {
+        const varName = dm[1] ? dm[1].trim() : prefixLabel;
+        const varType = dm[2].toUpperCase() as VariableDataType;
+        if (varName) {
+          knownVariables.set(varName.toUpperCase(), varType);
+        }
+      }
+    }
 
     let currentByteOffset = 0x0000;
     let pendingLabel: string | undefined;
+    let pendingLabelOriginal: string | undefined;
     let programName: string | undefined;
 
-    // --- PASS 1: Parse instructions, directives, labels & compute byte offsets ---
+    // --- PASS 1: Parse instructions, directives, symbol offsets & byte lengths ---
     for (const lineObj of lines) {
       const { lineNumber, rawText, cleanedText, comment } = lineObj;
       if (!cleanedText) continue;
 
       let workingText = cleanedText;
 
-      // Check emu8086 / MASM metadata directives: NAME "prog", TITLE ..., #make_COM#, END
+      // Metadata directives: NAME, TITLE, #make_COM#, END
       const nameMatch = workingText.match(/^NAME\s+["']?([^"']+)["']?$/i);
       if (nameMatch) {
         programName = nameMatch[1].trim();
@@ -271,42 +399,58 @@ export class Parser {
         break;
       }
 
-      // Check for label at start of line: "label:"
+      // Skip already-processed EQU
+      if (/^[a-zA-Z_@.][a-zA-Z0-9_@.]*\s+EQU\s+.+$/i.test(workingText)) {
+        continue;
+      }
+
+      // Process LABEL directive at current byte offset
+      const lblDirMatch = workingText.match(/^([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s+LABEL\s+(BYTE|WORD)$/i);
+      if (lblDirMatch) {
+        const aliasName = lblDirMatch[1].trim();
+        const aliasType: VariableDataType = lblDirMatch[2].toUpperCase() === 'BYTE' ? 'DB' : 'DW';
+        symbolTable.defineVariable(aliasName, aliasType, currentByteOffset, [0], lineNumber, 'DS');
+        continue;
+      }
+
+      // Label at start of line: "label:"
       const labelMatch = workingText.match(/^([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s*:\s*(.*)$/);
       if (labelMatch) {
-        const labelName = labelMatch[1].toUpperCase();
+        const origLabel = labelMatch[1].trim();
+        const labelName = origLabel.toUpperCase();
         workingText = labelMatch[2].trim();
-        labels.set(labelName, instructions.length);
-        labelByteOffsets.set(labelName, currentByteOffset);
+        symbolTable.defineLabel(origLabel, instructions.length, currentByteOffset, lineNumber);
         pendingLabel = labelName;
+        pendingLabelOriginal = origLabel;
 
         if (!workingText) {
           continue;
         }
       }
 
-      // Check data directives: "label DB val1, val2" or "DB val1"
+      // Data directives: "dataA DB 5, 10" or "numero DW 250"
       const dataMatch = workingText.match(/^(?:([a-zA-Z_@.][a-zA-Z0-9_@.]*)\s+)?(DB|DW)\s+(.+)$/i);
       if (dataMatch) {
-        const varLabel = dataMatch[1] ? dataMatch[1].toUpperCase() : (pendingLabel || '');
-        const type = dataMatch[2].toUpperCase() as 'DB' | 'DW';
+        const origVarName = dataMatch[1] ? dataMatch[1].trim() : (pendingLabelOriginal || '');
+        const varLabel = origVarName.toUpperCase();
+        const type = dataMatch[2].toUpperCase() as VariableDataType;
         const rawValues = dataMatch[3].trim();
         pendingLabel = undefined;
-
-        if (varLabel) {
-          labels.set(varLabel, instructions.length);
-          labelByteOffsets.set(varLabel, currentByteOffset);
-        }
+        pendingLabelOriginal = undefined;
 
         const parsedValues: number[] = [];
         const parts = rawValues.split(/,(?=(?:[^']*'[^']*')*[^']*$)/);
         for (const p of parts) {
           const pt = p.trim();
-          if ((pt.startsWith("'") && pt.endsWith("'")) || (pt.startsWith('"') && pt.endsWith('"'))) {
+          if (pt === '?') {
+            parsedValues.push(0);
+          } else if ((pt.startsWith("'") && pt.endsWith("'")) || (pt.startsWith('"') && pt.endsWith('"'))) {
             const str = pt.slice(1, -1);
             for (let c = 0; c < str.length; c++) {
               parsedValues.push(str.charCodeAt(c));
             }
+          } else if (knownConstants.has(pt.toUpperCase())) {
+            parsedValues.push(knownConstants.get(pt.toUpperCase())!);
           } else {
             const num = parseNumberLiteral(pt);
             if (num !== null) {
@@ -317,6 +461,10 @@ export class Parser {
           }
         }
 
+        if (origVarName) {
+          symbolTable.defineVariable(origVarName, type, currentByteOffset, parsedValues, lineNumber, 'DS');
+        }
+
         dataDirectives.push({
           label: varLabel,
           type,
@@ -325,14 +473,17 @@ export class Parser {
           line: lineNumber,
         });
 
-        currentByteOffset += type === 'DB' ? parsedValues.length : parsedValues.length * 2;
+        currentByteOffset = (currentByteOffset + (type === 'DB' ? parsedValues.length : parsedValues.length * 2)) & 0xFFFF;
         continue;
       }
 
-      // Check ORG directive
+      // ORG directive
       const orgMatch = workingText.match(/^ORG\s+(.+)$/i);
       if (orgMatch) {
-        const orgVal = parseNumberLiteral(orgMatch[1].trim());
+        const orgArg = orgMatch[1].trim();
+        const orgVal = knownConstants.has(orgArg.toUpperCase())
+          ? knownConstants.get(orgArg.toUpperCase())!
+          : parseNumberLiteral(orgArg);
         if (orgVal !== null) {
           currentByteOffset = orgVal & 0xFFFF;
         } else {
@@ -353,16 +504,15 @@ export class Parser {
         operandsText = workingText.slice(spaceIdx + 1).trim();
       }
 
-      // Split operands by comma (respecting brackets)
       const operands: Operand[] = [];
       if (operandsText) {
         const rawOps = operandsText.split(/,(?![^\[]*\])/);
         for (const rawOp of rawOps) {
-          operands.push(Parser.parseOperand(rawOp));
+          operands.push(Parser.parseOperand(rawOp, knownVariables, knownConstants, lineNumber, errors));
         }
       }
 
-      // Infer operand sizes if one is register and other is immediate
+      // Infer immediate size from destination operand
       if (operands.length === 2) {
         if (operands[0].type === 'register' && operands[1].type === 'immediate') {
           operands[1].size = operands[0].size;
@@ -371,10 +521,9 @@ export class Parser {
         }
       }
 
-      // Validate syntax & operands
       Parser.validateInstructionSyntax(opcode, operands, lineNumber, errors);
 
-      // Pass 1 machine code encoding (determines exact instruction byte length)
+      // Pass 1 machine code encoding (exact byte length for layout)
       const pass1Encoded = MachineCodeEncoder.encode(opcode, operands, currentByteOffset);
       const byteLength = pass1Encoded.bytes.length;
 
@@ -394,10 +543,14 @@ export class Parser {
       });
 
       pendingLabel = undefined;
+      pendingLabelOriginal = undefined;
       currentByteOffset = (currentByteOffset + byteLength) & 0xFFFF;
     }
 
-    // --- PASS 2: Resolve branch displacements, label references & final machine code ---
+    const labels = symbolTable.getLabelIndexMap();
+    const labelByteOffsets = symbolTable.getOffsetMap();
+
+    // --- PASS 2: Resolve branch targets, variable displacements & final machine code ---
     for (const inst of instructions) {
       if (BRANCH_INSTRUCTIONS.has(inst.opcode) && inst.operands.length === 1) {
         const targetLabel = String(inst.operands[0].value).toUpperCase();
@@ -406,6 +559,32 @@ export class Parser {
             line: inst.line,
             message: `Etiqueta de salto no definida: "${inst.operands[0].value}".`,
           });
+        }
+      } else {
+        // Validate any unresolved bare symbol operand (neither register, immediate, memory, nor known symbol)
+        for (const operand of inst.operands) {
+          if (operand.type === 'label') {
+            const sym = String(operand.value).toUpperCase();
+            if (!labelByteOffsets.has(sym)) {
+              errors.push({
+                line: inst.line,
+                message: `Símbolo, registro o variable no definida: "${operand.value}".`,
+              });
+            }
+          } else if (operand.type === 'memory') {
+            const mem = operand.value as MemoryOperand;
+            if (mem.labelRef) {
+              const sym = mem.labelRef.toUpperCase();
+              if (labelByteOffsets.has(sym)) {
+                mem.displacement = labelByteOffsets.get(sym)!;
+              } else {
+                errors.push({
+                  line: inst.line,
+                  message: `Variable o símbolo de memoria no definido: "${mem.labelRef}".`,
+                });
+              }
+            }
+          }
         }
       }
 
@@ -424,6 +603,7 @@ export class Parser {
       programName,
       instructions,
       dataDirectives,
+      symbolTable,
       labels,
       labelByteOffsets,
       errors,

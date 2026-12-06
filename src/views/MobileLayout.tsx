@@ -10,16 +10,18 @@ import { Memory } from '../models/Memory';
 import { ExecutionStatus } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
 import { Instruction } from '../models/Instruction';
+import { VariableSymbol } from '../core/SymbolTable';
+import { ProgramMemoryRegions } from '../core/CPU';
 import { ParseError } from '../core/Parser';
 import { ConsoleLogEntry } from '../controllers/SimulatorController';
 import { AsmEditor } from '../components/editor/AsmEditor';
 import { MachineCodeListingPanel } from '../components/machinecode/MachineCodeListingPanel';
 import { RegisterPanel } from '../components/registers/RegisterPanel';
 import { FlagsPanel } from '../components/flags/FlagsPanel';
-import { MemoryPanel } from '../components/memory/MemoryPanel';
-import { ResultsDebugPanel } from '../components/results/ResultsDebugPanel';
+import { BottomWorkspacePanel } from '../components/workspace/BottomWorkspacePanel';
+import { MemoryJumpTarget } from '../components/memory/MemoryPanel';
 import { ControlToolbar } from '../components/controls/ControlToolbar';
-import { Code2, Binary, Cpu, Database, Terminal } from 'lucide-react';
+import { Code2, Binary, Cpu, Database } from 'lucide-react';
 
 interface MobileLayoutProps {
   code: string;
@@ -30,17 +32,23 @@ interface MobileLayoutProps {
   status: ExecutionStatus;
   executedLine: number | null;
   nextLine: number | null;
+  selectedLine: number | null;
   nextInstructionText?: string;
   speedMs: number;
   radix: 'HEX' | 'DEC' | 'BIN';
   history: HistoryStep[];
   instructions: Instruction[];
+  variables: VariableSymbol[];
+  programRegions: ProgramMemoryRegions;
   consoleLogs: ConsoleLogEntry[];
   validationErrors: ParseError[];
   lastStep: HistoryStep | null;
   theme: 'dark' | 'light';
   errorMessage?: string;
+  isVariablesWindowOpen: boolean;
+  externalMemoryJump: MemoryJumpTarget | null;
   onCodeChange: (newCode: string) => void;
+  onSelectLine: (line: number) => void;
   onAssemble: () => void;
   onRun: () => void;
   onPause: () => void;
@@ -51,6 +59,8 @@ interface MobileLayoutProps {
   onClearCode: () => void;
   onValidate: () => void;
   onEditMemoryByte: (physicalAddress: number, value: number) => void;
+  onLocateInMemory: (segment: number, offset: number) => void;
+  onToggleVariablesWindow: () => void;
   onClearConsole: () => void;
   onSpeedChange: (speed: number) => void;
   onRadixChange: (radix: 'HEX' | 'DEC' | 'BIN') => void;
@@ -67,17 +77,23 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   status,
   executedLine,
   nextLine,
+  selectedLine,
   nextInstructionText,
   speedMs,
   radix,
   history,
   instructions,
+  variables,
+  programRegions,
   consoleLogs,
   validationErrors,
   lastStep,
   theme,
   errorMessage,
+  isVariablesWindowOpen,
+  externalMemoryJump,
   onCodeChange,
+  onSelectLine,
   onAssemble,
   onRun,
   onPause,
@@ -88,18 +104,20 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   onClearCode,
   onValidate,
   onEditMemoryByte,
+  onLocateInMemory,
+  onToggleVariablesWindow,
   onClearConsole,
   onSpeedChange,
   onRadixChange,
   onOpenExamples,
   onOpenComparison,
 }) => {
-  const [mobileTab, setMobileTab] = useState<'editor' | 'machine' | 'processor' | 'memory' | 'results'>('editor');
+  const [mobileTab, setMobileTab] = useState<'editor' | 'machine' | 'processor' | 'workspace'>('editor');
   const errorCount = validationErrors.length + (errorMessage ? 1 : 0);
 
   return (
     <div className="flex flex-col gap-3 p-2.5 pb-20 font-sans max-w-full overflow-x-hidden">
-      {/* SECTION 1: Sticky Barra de herramientas */}
+      {/* Sticky Barra de ejecución */}
       <div className="sticky top-14 z-20 shadow-md">
         <ControlToolbar
           status={status}
@@ -113,6 +131,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           onStop={onStop}
           onReset={onReset}
           onValidate={onValidate}
+          onClearCode={onClearCode}
           onSpeedChange={onSpeedChange}
         />
       </div>
@@ -125,12 +144,14 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
               code={code}
               executedLine={executedLine}
               nextLine={nextLine}
+              selectedLine={selectedLine}
               nextInstructionText={nextInstructionText}
               lastStep={lastStep}
               validationErrors={validationErrors}
               theme={theme}
               isMobile={true}
               onCodeChange={onCodeChange}
+              onSelectLine={onSelectLine}
               onOpenExamples={onOpenExamples}
               onClear={onClearCode}
             />
@@ -144,6 +165,8 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
               csSegment={registers.get('CS')}
               executedLine={executedLine}
               nextLine={nextLine}
+              selectedLine={selectedLine}
+              onSelectLine={onSelectLine}
               validationErrors={validationErrors}
             />
           </div>
@@ -163,26 +186,24 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           </>
         )}
 
-        {mobileTab === 'memory' && (
-          <MemoryPanel
+        {mobileTab === 'workspace' && (
+          <BottomWorkspacePanel
             memory={memory}
             registers={registers}
             memoryVersion={memoryVersion}
-            onEditByte={onEditMemoryByte}
-          />
-        )}
-
-        {mobileTab === 'results' && (
-          <ResultsDebugPanel
             instructions={instructions}
-            csSegment={registers.get('CS')}
-            executedLine={executedLine}
-            nextLine={nextLine}
-            lastStep={lastStep}
+            variables={variables}
+            programRegions={programRegions}
             history={history}
+            lastStep={lastStep}
             consoleLogs={consoleLogs}
             validationErrors={validationErrors}
             runtimeError={errorMessage}
+            isVariablesWindowOpen={isVariablesWindowOpen}
+            externalMemoryJump={externalMemoryJump}
+            onEditMemoryByte={onEditMemoryByte}
+            onLocateInMemory={onLocateInMemory}
+            onToggleVariablesWindow={onToggleVariablesWindow}
             onClearConsole={onClearConsole}
             onOpenComparison={onOpenComparison}
           />
@@ -222,23 +243,13 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
         </button>
 
         <button
-          onClick={() => setMobileTab('memory')}
-          className={`flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
-            mobileTab === 'memory' ? 'text-purple-500 font-bold' : 'text-slate-500 dark:text-slate-400'
+          onClick={() => setMobileTab('workspace')}
+          className={`relative flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
+            mobileTab === 'workspace' ? 'text-purple-500 font-bold' : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <Database className="w-4 h-4" />
-          <span>Memoria</span>
-        </button>
-
-        <button
-          onClick={() => setMobileTab('results')}
-          className={`relative flex flex-col items-center gap-0.5 p-1.5 rounded-lg transition-colors ${
-            mobileTab === 'results' ? 'text-emerald-500 font-bold' : 'text-slate-500 dark:text-slate-400'
-          }`}
-        >
-          <Terminal className="w-4 h-4" />
-          <span>Consola</span>
+          <span>Mem / Vars</span>
           {errorCount > 0 && (
             <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
               {errorCount}

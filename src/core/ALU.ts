@@ -540,4 +540,55 @@ export class ALU {
 
     return { value: res };
   }
+
+  /**
+   * Rotate through Carry Left (RCL)
+   * Shifts MSB into CF and previous CF into LSB. Does not alter ZF, SF, PF, AF.
+   */
+  public static rcl(dest: number, count: number, bits: 8 | 16, flags: Flags): ALUResult {
+    if (count <= 0) return { value: dest };
+    const mask = bits === 8 ? 0xFF : 0xFFFF;
+    const signBit = bits === 8 ? 0x80 : 0x8000;
+    let res = dest & mask;
+
+    for (let i = 0; i < count; i++) {
+      const oldCF = flags.get('CF') ? 1 : 0;
+      const newCF = (res & signBit) !== 0;
+      res = ((res << 1) | oldCF) & mask;
+      flags.set('CF', newCF);
+    }
+
+    if (count === 1) {
+      const highBit = (res & signBit) !== 0;
+      flags.set('OF', flags.get('CF') !== highBit);
+    }
+
+    return { value: res };
+  }
+
+  /**
+   * Rotate through Carry Right (RCR)
+   * Shifts LSB into CF and previous CF into MSB. Does not alter ZF, SF, PF, AF.
+   */
+  public static rcr(dest: number, count: number, bits: 8 | 16, flags: Flags): ALUResult {
+    if (count <= 0) return { value: dest };
+    const mask = bits === 8 ? 0xFF : 0xFFFF;
+    const signBit = bits === 8 ? 0x80 : 0x8000;
+    let res = dest & mask;
+
+    for (let i = 0; i < count; i++) {
+      const oldCF = flags.get('CF');
+      const newCF = (res & 1) !== 0;
+      res = (res >>> 1) | (oldCF ? signBit : 0);
+      flags.set('CF', newCF);
+    }
+
+    if (count === 1) {
+      const highBit = (res & signBit) !== 0;
+      const secondBit = (res & (signBit >> 1)) !== 0;
+      flags.set('OF', highBit !== secondBit);
+    }
+
+    return { value: res };
+  }
 }

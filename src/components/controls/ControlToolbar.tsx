@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   StopCircle,
   Cpu,
+  Trash2,
 } from 'lucide-react';
 
 interface ControlToolbarProps {
@@ -31,6 +32,7 @@ interface ControlToolbarProps {
   onStop: () => void;
   onReset: () => void;
   onValidate: () => void;
+  onClearCode: () => void;
   onSpeedChange: (speed: number) => void;
 }
 
@@ -46,6 +48,7 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
   onStop,
   onReset,
   onValidate,
+  onClearCode,
   onSpeedChange,
 }) => {
   const isRunning = status === 'running';
@@ -129,6 +132,16 @@ export const ControlToolbar: React.FC<ControlToolbarProps> = ({
         >
           <CheckCircle className="w-3.5 h-3.5 text-cyan-500" />
           <span>Validar</span>
+        </button>
+
+        {/* Clear Code */}
+        <button
+          onClick={onClearCode}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors active:scale-95"
+          title="Limpiar código del editor"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Limpiar</span>
         </button>
       </div>
 

@@ -14,26 +14,102 @@ export interface ExampleProgram {
 
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
-    id: 'emu8086-ejemplo1',
-    title: '0. EMU8086 Clásico — ORG 100H, Suma 8-bit y RET',
+    id: 'ejemplo-1-suma-inmediatos',
+    title: 'Ejemplo 1: Suma de valores inmediatos (ORG 100H)',
     category: 'Aritmética',
-    description: 'Ejemplo clásico estilo EMU8086 (.COM en ORG 100H). Ideal para observar la traducción exacta a código máquina (B0 05, B3 0A, 00 C3, C3) y el desensamblado sincronizado.',
+    description: 'Suma 5 + 10 en registros de 8 bits (AL y BL) iniciando en ORG 100H. Resultado esperado: BL = 15 decimal (0FH) con código máquina B0 05, B3 0A, 00 C3, C3.',
     learningObjectives: [
-      'Comprender la directiva ORG 100H y el registro IP inicial en 0100H',
-      'Observar el código máquina HEX/BIN y su desensamblado byte a byte',
-      'Verificar la suma en 8 bits: AL (05H) + BL (0AH) = BL (0FH = 15)',
-      'Finalizar un programa .COM con la instrucción RET'
+      'Comprender ORG 100H y el registro IP inicial en 0100H',
+      'Observar la codificación real Intel 8086: B0 05, B3 0A, 00 C3, C3',
+      'Verificar BL = 15 decimal (0FH) y la activación de PF = 1',
+      'Finalizar un programa .COM con RET'
     ],
-    code: `name "ejemplo1"
+    code: `; Ejemplo 1: Suma de valores inmediatos
+ORG 100H
+MOV AL, 5       ; AL = 05H (5 decimal)
+MOV BL, 10      ; BL = 0AH (10 decimal)
+ADD BL, AL      ; BL = 10 + 5 = 15 (0FH)
+RET
+`
+  },
+  {
+    id: 'ejemplo-2-suma-variables',
+    title: 'Ejemplo 2: Suma utilizando variables (DB)',
+    category: 'Memoria y Pila',
+    description: 'Declara variables de tipo Byte (DB) en memoria y las suma en el acumulador AL. Permite inspeccionar dataA y dataB en el Visor de Variables en tiempo real.',
+    learningObjectives: [
+      'Declarar variables de 8 bits con la directiva DB (dataA DB 5, dataB DB 10)',
+      'Leer variables desde la memoria del segmento DS (MOV AL, dataA)',
+      'Observar las variables en HEX, DEC y BIN en la pestaña Variables',
+      'Verificar resultado: AL = 0FH (15 decimal)'
+    ],
+    code: `; Ejemplo 2: Suma utilizando variables DB
+ORG 100H
 
-org 100h
+MOV AL, dataA     ; Lee dataA (05H) desde memoria DS
+ADD AL, dataB     ; Suma dataB (0AH) -> AL = 0FH (15 dec)
+MOV resultado, AL ; Guarda el resultado en memoria real
+RET
 
-mov al, 5       ; bin=00000101b (Código máquina: B0 05)
-mov bl, 0Ah     ; hex=0Ah = 10 dec (Código máquina: B3 0A)
+dataA DB 5
+dataB DB 10
+resultado DB 0
+`
+  },
+  {
+    id: 'ejemplo-3-resta',
+    title: 'Ejemplo 3: Resta de valores (SUB)',
+    category: 'Aritmética',
+    description: 'Ejecuta la sustracción 20 - 5 en registros de 8 bits. Resultado esperado: AL = 15 decimal (0FH).',
+    learningObjectives: [
+      'Cargar operandos de 8 bits en AL y BL',
+      'Aplicar la instrucción SUB AL, BL',
+      'Verificar AL = 15 decimal (0FH) y banderas resultantes'
+    ],
+    code: `; Ejemplo 3: Resta
+ORG 100H
+MOV AL, 20      ; AL = 14H (20 decimal)
+MOV BL, 5       ; BL = 05H (5 decimal)
+SUB AL, BL      ; AL = 20 - 5 = 15 (0FH)
+RET
+`
+  },
+  {
+    id: 'ejemplo-4-incremento',
+    title: 'Ejemplo 4: Incremento (INC)',
+    category: 'Aritmética',
+    description: 'Incrementa el registro AL en 1 sin modificar la bandera de acarreo (CF). Resultado esperado: AL = 6 decimal (06H).',
+    learningObjectives: [
+      'Utilizar la instrucción INC sobre un registro de 8 bits',
+      'Comprobar que INC no modifica CF en la arquitectura Intel 8086',
+      'Verificar AL = 6 decimal (06H)'
+    ],
+    code: `; Ejemplo 4: Incremento
+ORG 100H
+MOV AL, 5       ; AL = 05H (5 decimal)
+INC AL          ; AL = 06H (6 decimal)
+RET
+`
+  },
+  {
+    id: 'ejemplo-5-palabras-dw',
+    title: 'Ejemplo 5: Operaciones con palabras (DW - 16 bits)',
+    category: 'Memoria y Pila',
+    description: 'Declara variables de 16 bits (DW) almacenadas en formato Little-Endian y las suma en AX. Resultado esperado: AX = 300 decimal (012CH).',
+    learningObjectives: [
+      'Declarar variables de palabra de 16 bits con DW (numeroA DW 100, numeroB DW 200)',
+      'Observar el almacenamiento Little-Endian en Memoria y Variables',
+      'Ejecutar suma de 16 bits en AX: 100 + 200 = 300 (012CH)'
+    ],
+    code: `; Ejemplo 5: Operaciones con palabras (16 bits)
+ORG 100H
 
-add bl, al      ; 5 + 10 = 15 = 0Fh (Código máquina: 00 C3)
+MOV AX, numeroA   ; AX = 100 (0064H) desde memoria DS
+ADD AX, numeroB   ; AX = 100 + 200 = 300 (012CH)
+RET
 
-ret             ; Fin de programa .COM (Código máquina: C3)
+numeroA DW 100
+numeroB DW 200
 `
   },
   {

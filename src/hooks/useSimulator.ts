@@ -9,6 +9,8 @@ import { CPUStateSnapshot } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
 import { ParseError } from '../core/Parser';
 import { Instruction } from '../models/Instruction';
+import { VariableSymbol } from '../core/SymbolTable';
+import { ProgramMemoryRegions } from '../core/CPU';
 import { EXAMPLE_PROGRAMS } from '../services/ExamplePrograms';
 import { LocalStorageDAO } from '../dao/LocalStorageDAO';
 
@@ -29,6 +31,10 @@ export function useSimulator() {
   const [consoleLogs, setConsoleLogs] = useState<ConsoleLogEntry[]>([]);
   const [validationErrors, setValidationErrors] = useState<ParseError[]>([]);
   const [instructions, setInstructions] = useState<Instruction[]>([]);
+  const [variables, setVariables] = useState<VariableSymbol[]>([]);
+  const [programRegions, setProgramRegions] = useState<ProgramMemoryRegions>(() =>
+    controller.getCPU().getProgramRegions()
+  );
 
   const [speedMs, setSpeedMs] = useState<number>(() => {
     const prefs = LocalStorageDAO.getPreferences();
@@ -47,6 +53,8 @@ export function useSimulator() {
       setConsoleLogs(controller.getConsoleLogs());
       setValidationErrors(controller.getValidationErrors());
       setInstructions(controller.getCPU().getInstructions());
+      setVariables(controller.getCPU().getVariables());
+      setProgramRegions(controller.getCPU().getProgramRegions());
     });
     return unsubscribe;
   }, [controller]);
@@ -121,6 +129,8 @@ export function useSimulator() {
     lastStep,
     history,
     instructions,
+    variables,
+    programRegions,
     consoleLogs,
     validationErrors,
     speedMs,

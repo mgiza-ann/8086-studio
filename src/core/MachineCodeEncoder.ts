@@ -69,6 +69,8 @@ const JCC_OPCODE: Record<string, number> = {
 const SHIFT_EXT: Record<string, number> = {
   ROL: 0,
   ROR: 1,
+  RCL: 2,
+  RCR: 3,
   SHL: 4,
   SAL: 4,
   SHR: 5,
@@ -247,14 +249,32 @@ export class MachineCodeEncoder {
         }
       } else if (dst.type === 'memory' && src.type === 'register') {
         const sName = src.value as string;
-        if (MachineCodeEncoder.isSegReg(sName)) {
+        const mem = dst.value as MemoryOperand;
+        if (!mem.baseReg && !mem.indexReg && (sName === 'AL' || sName === 'AX')) {
+          if (mem.segmentOverride) bytes.push(SEG_PREFIX[mem.segmentOverride]);
+          let disp = mem.displacement || 0;
+          if (mem.labelRef && labelOffsets?.has(mem.labelRef.toUpperCase())) {
+            disp = labelOffsets.get(mem.labelRef.toUpperCase())!;
+          }
+          bytes.push(sName === 'AX' ? 0xA3 : 0xA2);
+          MachineCodeEncoder.pushImm16(bytes, disp);
+        } else if (MachineCodeEncoder.isSegReg(sName)) {
           appendModRM(dst, MachineCodeEncoder.regCode(sName), [0x8C]);
         } else {
           appendModRM(dst, MachineCodeEncoder.regCode(sName), [is16 ? 0x89 : 0x88]);
         }
       } else if (dst.type === 'register' && src.type === 'memory') {
         const dName = dst.value as string;
-        if (MachineCodeEncoder.isSegReg(dName)) {
+        const mem = src.value as MemoryOperand;
+        if (!mem.baseReg && !mem.indexReg && (dName === 'AL' || dName === 'AX')) {
+          if (mem.segmentOverride) bytes.push(SEG_PREFIX[mem.segmentOverride]);
+          let disp = mem.displacement || 0;
+          if (mem.labelRef && labelOffsets?.has(mem.labelRef.toUpperCase())) {
+            disp = labelOffsets.get(mem.labelRef.toUpperCase())!;
+          }
+          bytes.push(dName === 'AX' ? 0xA1 : 0xA0);
+          MachineCodeEncoder.pushImm16(bytes, disp);
+        } else if (MachineCodeEncoder.isSegReg(dName)) {
           appendModRM(src, MachineCodeEncoder.regCode(dName), [0x8E]);
         } else {
           appendModRM(src, MachineCodeEncoder.regCode(dName), [is16 ? 0x8B : 0x8A]);

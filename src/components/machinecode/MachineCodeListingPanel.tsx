@@ -16,6 +16,8 @@ interface MachineCodeListingPanelProps {
   csSegment: number;
   executedLine: number | null;
   nextLine: number | null;
+  selectedLine?: number | null;
+  onSelectLine?: (line: number) => void;
   validationErrors: ParseError[];
 }
 
@@ -24,10 +26,12 @@ export const MachineCodeListingPanel: React.FC<MachineCodeListingPanelProps> = (
   csSegment,
   executedLine,
   nextLine,
+  selectedLine = null,
+  onSelectLine,
   validationErrors,
 }) => {
   const [showBinary, setShowBinary] = useState<boolean>(false);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [localSelectedId, setLocalSelectedId] = useState<number | null>(null);
   const activeRowRef = useRef<HTMLTableRowElement | null>(null);
 
   // Disassemble every assembled instruction from its actual machine code bytes
@@ -51,8 +55,12 @@ export const MachineCodeListingPanel: React.FC<MachineCodeListingPanelProps> = (
 
   // Determine which instruction to inspect in the byte-level disassembler bar
   const inspectedRow = useMemo(() => {
-    if (selectedId !== null) {
-      const found = disassembledRows.find(r => r.inst.id === selectedId);
+    if (selectedLine !== null) {
+      const byLine = disassembledRows.find(r => r.inst.line === selectedLine);
+      if (byLine) return byLine;
+    }
+    if (localSelectedId !== null) {
+      const found = disassembledRows.find(r => r.inst.id === localSelectedId);
       if (found) return found;
     }
     const nextMatch = disassembledRows.find(r => r.inst.line === nextLine);
@@ -60,7 +68,7 @@ export const MachineCodeListingPanel: React.FC<MachineCodeListingPanelProps> = (
     const execMatch = disassembledRows.find(r => r.inst.line === executedLine);
     if (execMatch) return execMatch;
     return disassembledRows[0] || null;
-  }, [disassembledRows, selectedId, nextLine, executedLine]);
+  }, [disassembledRows, selectedLine, localSelectedId, nextLine, executedLine]);
 
   const totalBytes = instructions.reduce((sum, i) => sum + i.machineCode.length, 0);
 
@@ -148,13 +156,18 @@ export const MachineCodeListingPanel: React.FC<MachineCodeListingPanelProps> = (
                   <tr
                     key={inst.id}
                     ref={isNext ? activeRowRef : undefined}
-                    onClick={() => setSelectedId(inst.id)}
+                    onClick={() => {
+                      setLocalSelectedId(inst.id);
+                      onSelectLine?.(inst.line);
+                    }}
                     title={`Línea ${inst.line} | Lógica: ${formatAddress(csSegment, inst.byteOffset)} | Física: ${formatPhysicalAddress(physical)} | Fuente: ${inst.rawText}`}
                     className={`cursor-pointer transition-colors ${
                       isNext
                         ? 'bg-blue-500/20 dark:bg-blue-950/60 border-l-4 border-l-blue-500'
                         : isExecuted
                         ? 'bg-emerald-500/20 dark:bg-emerald-950/50 border-l-4 border-l-emerald-500'
+                        : selectedLine === inst.line
+                        ? 'bg-amber-500/20 dark:bg-amber-950/40 border-l-4 border-l-amber-500'
                         : isSelected
                         ? 'bg-amber-500/10 dark:bg-amber-950/25'
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
@@ -171,10 +184,10 @@ export const MachineCodeListingPanel: React.FC<MachineCodeListingPanelProps> = (
                       )}
                     </td>
 
-                    {/* Address (Offset + Segment tooltip) */}
+                    {/* Address (OffsetH + Physical) */}
                     <td className="py-1.5 px-2 whitespace-nowrap">
                       <span className="font-bold text-slate-700 dark:text-slate-200">
-                        {toHex(inst.byteOffset, 4, false)}
+                        {toHex(inst.byteOffset, 4, true)}
                       </span>
                       <span className="text-[9px] text-slate-400 block leading-tight">
                         {formatPhysicalAddress(physical)}

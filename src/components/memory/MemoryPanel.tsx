@@ -3,9 +3,10 @@
  * Component: MemoryPanel - 1 MiB Memory Viewer (Exact Seg*16+Off, HEX/DEC/ASCII, Inline Edit, Modified Diff & Stack)
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Memory, TOTAL_MEMORY_SIZE } from '../../models/Memory';
 import { Registers } from '../../models/Registers';
+import { ProgramMemoryRegions } from '../../core/CPU';
 import { toHex, toDec, toBin, formatAddress, formatPhysicalAddress } from '../../utils/Formatters';
 import {
   Database,
@@ -19,10 +20,20 @@ import {
   Calculator,
 } from 'lucide-react';
 
+export interface MemoryJumpTarget {
+  segment: number;
+  offset: number;
+  nonce: number;
+}
+
 interface MemoryPanelProps {
   memory: Memory;
   registers: Registers;
   memoryVersion: number;
+  programRegions?: ProgramMemoryRegions;
+  forcedTab?: 'grid' | 'stack';
+  embedded?: boolean;
+  jumpTarget?: MemoryJumpTarget | null;
   onEditByte: (physicalAddress: number, value: number) => void;
 }
 
@@ -33,9 +44,14 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
   memory,
   registers,
   memoryVersion,
+  programRegions,
+  forcedTab,
+  embedded = false,
+  jumpTarget = null,
   onEditByte,
 }) => {
-  const [activeTab, setActiveTab] = useState<'grid' | 'stack'>('grid');
+  const [internalTab, setInternalTab] = useState<'grid' | 'stack'>('grid');
+  const activeTab = forcedTab ?? internalTab;
   const [cellFormat, setCellFormat] = useState<'HEX' | 'DEC'>('HEX');
 
   // Exact logical view base: Segment + aligned 16-byte Offset
@@ -79,6 +95,16 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
     setPhysicalInput(Memory.toPhysicalAddress(seg, off).toString(16).toUpperCase().padStart(5, '0'));
     selectAddress(seg, off);
   };
+
+  // External jump triggered from VariablesPanel ("Ver en Memoria")
+  useEffect(() => {
+    if (!jumpTarget) return;
+    const segHex = toHex(jumpTarget.segment, 4, false);
+    const offHex = toHex(jumpTarget.offset, 4, false);
+    setSegmentInput(segHex);
+    setOffsetInput(offHex);
+    handleJumpLogical(segHex, offHex);
+  }, [jumpTarget]);
 
   const handleJumpPhysical = (physStr: string) => {
     const clean = physStr.replace(/^0x/i, '').replace(/h$/i, '').trim();
@@ -182,17 +208,33 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
   const modifiedCount = memory.getModifiedAddresses().length;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm flex flex-col gap-3 font-sans">
+    <div
+      className={
+        embedded
+          ? 'flex flex-col gap-3 font-sans'
+          : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm flex flex-col gap-3 font-sans'
+      }
+    >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
-            <Database className="w-4 h-4" />
+            {activeTab === 'stack' ? <Layers className="w-4 h-4" /> : <Database className="w-4 h-4" />}
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>Memoria y Pila (1 MiB)</span>
-              {modifiedCount > 0 && (
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
+              <span>{activeTab === 'stack' ? 'Visor de Pila (Stack LIFO)' : 'Memoria Intel 8086 (1 MiB)'}</span>
+              {programRegions && activeTab === 'grid' && (
+                <>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                    Código CS: {programRegions.codeByteCount} B
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                    Variables DS: {programRegions.dataByteCount} B
+                  </span>
+                </>
+              )}
+              {modifiedCount > 0 && activeTab === 'grid' && (
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400">
                   {modifiedCount} byte{modifiedCount !== 1 ? 's' : ''} modif.
                 </span>
@@ -204,7 +246,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
           </div>
         </div>
 
-        {/* View mode toggle: Memory Dump vs Stack */}
+        {/* View mode toggle: HEX/DEC + optional Memory/Stack switch when not forcedTab */}
         <div className="flex items-center gap-2">
           {activeTab === 'grid' && (
             <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-mono">
@@ -224,30 +266,32 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
             </div>
           )}
 
-          <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
-            <button
-              onClick={() => setActiveTab('grid')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors ${
-                activeTab === 'grid'
-                  ? 'bg-purple-600 text-white font-semibold shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>Volcado</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('stack')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors ${
-                activeTab === 'stack'
-                  ? 'bg-purple-600 text-white font-semibold shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Pila (Stack)</span>
-            </button>
-          </div>
+          {!forcedTab && (
+            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
+              <button
+                onClick={() => setInternalTab('grid')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors ${
+                  activeTab === 'grid'
+                    ? 'bg-purple-600 text-white font-semibold shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>Volcado</span>
+              </button>
+              <button
+                onClick={() => setInternalTab('stack')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-colors ${
+                  activeTab === 'stack'
+                    ? 'bg-purple-600 text-white font-semibold shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Pila (Stack)</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -428,7 +472,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 text-[10px] text-slate-500 dark:text-slate-400">
               <span>Haz clic en cualquier celda de memoria para inspeccionar (HEX/DEC/BIN/ASCII) o editar su valor.</span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded bg-purple-600 inline-block"></span> Reciente
                 </span>
@@ -436,7 +480,10 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
                   <span className="w-2.5 h-2.5 rounded bg-purple-500/25 border border-purple-400 inline-block"></span> Modificado
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded bg-cyan-500/20 border border-cyan-500/50 inline-block"></span> Dato/Código
+                  <span className="w-2.5 h-2.5 rounded bg-blue-500/20 border border-blue-500/50 inline-block"></span> Código (CS)
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded bg-teal-500/20 border border-teal-500/50 inline-block"></span> Variable (DS)
                 </span>
               </div>
             </div>
@@ -478,12 +525,14 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
                       const isRecent = memory.isRecentlyModified(cell.physical);
                       const isEverMod = memory.isEverModified(cell.physical);
                       const isSelected = selectedByte?.physical === cell.physical;
+                      const isCodeByte = programRegions?.codeAddresses.has(cell.physical) ?? false;
+                      const isDataVarByte = programRegions?.dataAddresses.has(cell.physical) ?? false;
 
                       return (
                         <td
                           key={cell.offset}
                           onClick={() => selectAddress(viewSegment, cell.offset)}
-                          title={`Lógica: ${formatAddress(viewSegment, cell.offset)} | Física: ${formatPhysicalAddress(cell.physical)} | HEX: ${toHex(cell.value, 2)} | DEC: ${cell.value} (clic para editar)`}
+                          title={`Lógica: ${formatAddress(viewSegment, cell.offset)} | Física: ${formatPhysicalAddress(cell.physical)} | HEX: ${toHex(cell.value, 2)} | DEC: ${cell.value}${isCodeByte ? ' [Código CS]' : ''}${isDataVarByte ? ' [Variable DS]' : ''} (clic para editar)`}
                           className={`py-1 px-0.5 text-center cursor-pointer transition-all select-none rounded ${
                             isSelected
                               ? 'ring-2 ring-cyan-400 bg-cyan-500/20 text-slate-900 dark:text-white font-bold'
@@ -491,6 +540,10 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
                               ? 'bg-purple-600 text-white font-bold shadow-sm'
                               : isEverMod
                               ? 'bg-purple-500/20 text-purple-700 dark:text-purple-300 font-bold'
+                              : isDataVarByte
+                              ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300 font-bold hover:bg-teal-500/25'
+                              : isCodeByte
+                              ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 font-semibold hover:bg-blue-500/25'
                               : cell.value !== 0
                               ? 'text-cyan-600 dark:text-cyan-400 font-semibold hover:bg-slate-200/70 dark:hover:bg-slate-800'
                               : 'text-slate-400 dark:text-slate-600 hover:bg-slate-200/70 dark:hover:bg-slate-800'

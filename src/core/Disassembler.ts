@@ -400,6 +400,33 @@ export class Disassembler {
       mnemonic = `${name} ${mod.rmStr}, ${regName}`;
     }
 
+    // 10b. MOV AL/AX, [moffs16] & MOV [moffs16], AL/AX (0xA0..0xA3)
+    else if (op >= 0xA0 && op <= 0xA3) {
+      const is16 = (op & 1) === 1;
+      const toMem = (op & 2) !== 0;
+      const acc = is16 ? 'AX' : 'AL';
+      const lo = bytes[idx] ?? 0;
+      const hi = bytes[idx + 1] ?? 0;
+      const addr = (hi << 8) | lo;
+      idx += 2;
+      const prefix = segOverride ? `${segOverride}:` : '';
+      annotations.push({
+        hex: Disassembler.bHex(op),
+        bin: Disassembler.bBin(op),
+        role: 'Opcode',
+        detail: toMem ? `MOV [disp16], ${acc}` : `MOV ${acc}, [disp16]`,
+      });
+      annotations.push({
+        hex: `${Disassembler.bHex(lo)} ${Disassembler.bHex(hi)}`,
+        bin: `${Disassembler.bBin(lo)} ${Disassembler.bBin(hi)}`,
+        role: 'Desplaz.',
+        detail: `Dirección directa ${toHex(addr, 4)} (LE)`,
+      });
+      mnemonic = toMem
+        ? `MOV ${prefix}[${toHex(addr, 4)}], ${acc}`
+        : `MOV ${acc}, ${prefix}[${toHex(addr, 4)}]`;
+    }
+
     // 11. Standard ALU instructions (ADD/OR/ADC/SBB/AND/SUB/XOR/CMP): 0x00..0x3D
     else if (op <= 0x3D && (op & 0x07) <= 5) {
       const aluIdx = (op >> 3) & 0x07;

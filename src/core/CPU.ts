@@ -9,10 +9,19 @@ import { Memory, MemoryChange } from '../models/Memory';
 import { Instruction, Operand, MemoryOperand } from '../models/Instruction';
 import { HistoryStep, RegisterDelta, FlagDelta } from '../models/HistoryStep';
 import { ExecutionStatus, CPUStateSnapshot } from '../models/CPUState';
-import { Parser, ParseResult, ParseError } from './Parser';
+import { ParseError } from './Parser';
+import { Assembler } from './Assembler';
+import { SymbolTable, VariableSymbol } from './SymbolTable';
 import { ALU } from './ALU';
 import { AddressResolver } from './AddressResolver';
 import { toHex } from '../utils/Formatters';
+
+export interface ProgramMemoryRegions {
+  codeAddresses: Set<number>;
+  dataAddresses: Set<number>;
+  codeByteCount: number;
+  dataByteCount: number;
+}
 
 export class CPU {
   public registers: Registers;
@@ -20,6 +29,10 @@ export class CPU {
   public memory: Memory;
 
   private instructions: Instruction[] = [];
+  private symbolTable: SymbolTable = new SymbolTable();
+  private variables: VariableSymbol[] = [];
+  private codeAddresses: Set<number> = new Set();
+  private dataAddresses: Set<number> = new Set();
   private labels: Map<string, number> = new Map();
   private labelByteOffsets: Map<string, number> = new Map();
   private instructionIndexByOffset: Map<number, number> = new Map();
@@ -37,44 +50,64 @@ export class CPU {
     this.memory = new Memory();
   }
 
+  private formatOpName(op: Operand): string {
+    if (op.type === 'memory') {
+      const mem = op.value as MemoryOperand;
+      return mem.rawString || `[${toHex(mem.displacement, 4)}]`;
+    }
+    return String(op.value);
+  }
+
   public loadProgram(sourceCode: string): { success: boolean; errors: ParseError[] } {
     this.reset();
-    const result: ParseResult = Parser.parse(sourceCode);
+    const result = Assembler.assemble(sourceCode);
 
-    if (result.errors.length > 0) {
+    if (!result.success) {
       this.status = 'error';
       this.errorMessage = result.errors[0].message;
       return { success: false, errors: result.errors };
     }
 
     this.instructions = result.instructions;
+    this.symbolTable = result.symbolTable;
+    this.variables = result.variables;
     this.labels = result.labels;
     this.labelByteOffsets = result.labelByteOffsets;
 
     this.instructionIndexByOffset.clear();
+    this.codeAddresses.clear();
+    this.dataAddresses.clear();
+
     const csVal = this.registers.get('CS');
     for (let i = 0; i < this.instructions.length; i++) {
       const inst = this.instructions[i];
       this.instructionIndexByOffset.set(inst.byteOffset, i);
-      // Load assembled machine code bytes into CS:byteOffset silently
       for (let b = 0; b < inst.machineCode.length; b++) {
         const phys = Memory.toPhysicalAddress(csVal, (inst.byteOffset + b) & 0xFFFF);
         this.memory.loadByteSilent(phys, inst.machineCode[b]);
+        this.codeAddresses.add(phys);
       }
     }
 
-    // Initialize data directives in Data Segment (DS)
+    // Initialize data directives (DB/DW variables) in Data Segment (DS)
     const dsVal = this.registers.get('DS');
     for (const data of result.dataDirectives) {
       let offset = data.byteOffset;
       if (data.type === 'DB') {
         for (const val of data.values) {
-          this.memory.writeByteSeg(dsVal, offset, val);
+          const phys = Memory.toPhysicalAddress(dsVal, offset);
+          this.memory.loadByteSilent(phys, val & 0xFF);
+          this.dataAddresses.add(phys);
           offset = (offset + 1) & 0xFFFF;
         }
       } else {
         for (const val of data.values) {
-          this.memory.writeWordSeg(dsVal, offset, val);
+          const physLo = Memory.toPhysicalAddress(dsVal, offset);
+          const physHi = Memory.toPhysicalAddress(dsVal, (offset + 1) & 0xFFFF);
+          this.memory.loadByteSilent(physLo, val & 0xFF);
+          this.memory.loadByteSilent(physHi, (val >> 8) & 0xFF);
+          this.dataAddresses.add(physLo);
+          this.dataAddresses.add(physHi);
           offset = (offset + 2) & 0xFFFF;
         }
       }
@@ -122,6 +155,23 @@ export class CPU {
     return [...this.instructions];
   }
 
+  public getVariables(): VariableSymbol[] {
+    return [...this.variables];
+  }
+
+  public getSymbolTable(): SymbolTable {
+    return this.symbolTable;
+  }
+
+  public getProgramRegions(): ProgramMemoryRegions {
+    return {
+      codeAddresses: new Set(this.codeAddresses),
+      dataAddresses: new Set(this.dataAddresses),
+      codeByteCount: this.codeAddresses.size,
+      dataByteCount: this.dataAddresses.size,
+    };
+  }
+
   public getHistory(): HistoryStep[] {
     return [...this.history];
   }
@@ -135,6 +185,10 @@ export class CPU {
     this.flags.reset();
     this.memory.reset();
     this.instructions = [];
+    this.symbolTable = new SymbolTable();
+    this.variables = [];
+    this.codeAddresses.clear();
+    this.dataAddresses.clear();
     this.labels.clear();
     this.labelByteOffsets.clear();
     this.instructionIndexByOffset.clear();
@@ -304,7 +358,7 @@ export class CPU {
           const bits = this.determineBitWidth(ops[0], ops[1]);
           const srcVal = this.evaluateOperand(ops[1], bits);
           this.writeDestination(ops[0], srcVal, bits, memoryChanges);
-          explanation = `Copia el valor ${toHex(srcVal, bits === 8 ? 2 : 4)} a ${ops[0].value}`;
+          explanation = `Copia el valor ${toHex(srcVal, bits === 8 ? 2 : 4)} desde ${this.formatOpName(ops[1])} hacia ${this.formatOpName(ops[0])}`;
           break;
         }
 
@@ -315,7 +369,7 @@ export class CPU {
           const val2 = this.evaluateOperand(ops[1], bits);
           this.writeDestination(ops[0], val2, bits, memoryChanges);
           this.writeDestination(ops[1], val1, bits, memoryChanges);
-          explanation = `Intercambia los valores entre ${ops[0].value} (${toHex(val1, bits === 8 ? 2 : 4)}) y ${ops[1].value} (${toHex(val2, bits === 8 ? 2 : 4)})`;
+          explanation = `Intercambia los valores entre ${this.formatOpName(ops[0])} (${toHex(val1, bits === 8 ? 2 : 4)}) y ${this.formatOpName(ops[1])} (${toHex(val2, bits === 8 ? 2 : 4)})`;
           break;
         }
 
@@ -609,7 +663,29 @@ export class CPU {
           const val = this.evaluateOperand(ops[0], bits);
           const res = ALU.ror(val, count, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Rota a la derecha ${ops[0].value} por ${count} bits`;
+          explanation = `Rota a la derecha ${this.formatOpName(ops[0])} por ${count} bits`;
+          break;
+        }
+
+        case 'RCL': {
+          if (ops.length < 1 || ops.length > 2) throw new Error('RCL requiere 1 o 2 operandos');
+          const bits = this.determineBitWidth(ops[0]);
+          const count = ops.length === 2 ? this.evaluateOperand(ops[1], 8) : 1;
+          const val = this.evaluateOperand(ops[0], bits);
+          const res = ALU.rcl(val, count, bits, this.flags);
+          this.writeDestination(ops[0], res.value, bits, memoryChanges);
+          explanation = `Rota a la izquierda a través del acarreo (CF) ${this.formatOpName(ops[0])} por ${count} bits`;
+          break;
+        }
+
+        case 'RCR': {
+          if (ops.length < 1 || ops.length > 2) throw new Error('RCR requiere 1 o 2 operandos');
+          const bits = this.determineBitWidth(ops[0]);
+          const count = ops.length === 2 ? this.evaluateOperand(ops[1], 8) : 1;
+          const val = this.evaluateOperand(ops[0], bits);
+          const res = ALU.rcr(val, count, bits, this.flags);
+          this.writeDestination(ops[0], res.value, bits, memoryChanges);
+          explanation = `Rota a la derecha a través del acarreo (CF) ${this.formatOpName(ops[0])} por ${count} bits`;
           break;
         }
 

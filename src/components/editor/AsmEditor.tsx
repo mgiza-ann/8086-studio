@@ -25,12 +25,14 @@ interface AsmEditorProps {
   code: string;
   executedLine: number | null;
   nextLine: number | null;
+  selectedLine?: number | null;
   nextInstructionText?: string;
   lastStep: HistoryStep | null;
   validationErrors: ParseError[];
   theme: 'dark' | 'light';
   isMobile: boolean;
   onCodeChange: (newCode: string) => void;
+  onSelectLine?: (line: number) => void;
   onOpenExamples: () => void;
   onClear: () => void;
 }
@@ -39,12 +41,14 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
   code,
   executedLine,
   nextLine,
+  selectedLine = null,
   nextInstructionText,
   lastStep,
   validationErrors,
   theme,
   isMobile,
   onCodeChange,
+  onSelectLine,
   onOpenExamples,
   onClear,
 }) => {
@@ -52,6 +56,8 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
   const monacoRef = useRef<any>(null);
   const decorationsRef = useRef<string[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const onSelectLineRef = useRef(onSelectLine);
+  onSelectLineRef.current = onSelectLine;
 
   const handleImport = async () => {
     try {
@@ -97,8 +103,9 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
           'INC', 'DEC', 'NEG', 'AND', 'OR', 'XOR', 'NOT', 'TEST', 'CMP', 'JMP', 'JE', 'JZ',
           'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE', 'JG', 'JL', 'JGE', 'JLE', 'LOOP',
           'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'PUSH', 'POP', 'CALL', 'RET', 'SHL', 'SAL',
-          'SHR', 'SAR', 'ROL', 'ROR', 'NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI', 'CLD', 'STD',
-          'DB', 'DW', 'ORG', 'BYTE', 'WORD', 'PTR', 'NAME', 'TITLE', 'END',
+          'SHR', 'SAR', 'ROL', 'ROR', 'RCL', 'RCR', 'NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI',
+          'CLD', 'STD', 'DB', 'DW', 'ORG', 'EQU', 'LABEL', 'OFFSET', 'BYTE', 'WORD', 'PTR',
+          'NAME', 'TITLE', 'END',
         ],
         registers: [
           'AX', 'BX', 'CX', 'DX', 'AH', 'AL', 'BH', 'BL', 'CH', 'CL', 'DH', 'DL',
@@ -174,6 +181,12 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
     });
 
     monaco.editor.setTheme(theme === 'dark' ? '8086-dark' : 'vs');
+
+    editor.onDidChangeCursorPosition((e: any) => {
+      if (e?.position?.lineNumber) {
+        onSelectLineRef.current?.(e.position.lineNumber);
+      }
+    });
   };
 
   // Update decorations: Executed (Green), Next (Blue), Errors (Red) + Monaco diagnostic markers
@@ -242,13 +255,25 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
       });
     }
 
+    // Highlight selected line (bidirectional sync with Machine Code panel)
+    if (selectedLine && selectedLine > 0 && selectedLine !== nextLine && selectedLine !== executedLine) {
+      newDecorations.push({
+        range: new monaco.Range(selectedLine, 1, selectedLine, 1),
+        options: {
+          isWholeLine: true,
+          className: 'asm-line-selected',
+          hoverMessage: { value: 'Instrucción seleccionada (sincronizada con Código Máquina)' },
+        },
+      });
+    }
+
     decorationsRef.current = editor.deltaDecorations(decorationsRef.current, newDecorations);
 
-    const focusLine = nextLine || executedLine;
+    const focusLine = selectedLine || nextLine || executedLine;
     if (focusLine && focusLine > 0) {
       editor.revealLineInCenterIfOutsideViewport(focusLine);
     }
-  }, [executedLine, nextLine, validationErrors, lastStep]);
+  }, [executedLine, nextLine, selectedLine, validationErrors, lastStep]);
 
   useEffect(() => {
     if (monacoRef.current) {

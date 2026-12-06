@@ -13,6 +13,8 @@ import { MobileLayout } from './views/MobileLayout';
 import { ExamplesModal } from './components/examples/ExamplesModal';
 import { QuickReferenceModal } from './components/reference/QuickReferenceModal';
 import { StateComparisonModal } from './components/history/StateComparisonModal';
+import { VariablesWindow } from './components/variables/VariablesWindow';
+import { MemoryJumpTarget } from './components/memory/MemoryPanel';
 
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
@@ -25,6 +27,8 @@ export const App: React.FC = () => {
     lastStep,
     history,
     instructions,
+    variables,
+    programRegions,
     consoleLogs,
     validationErrors,
     speedMs,
@@ -46,25 +50,35 @@ export const App: React.FC = () => {
     loadExample,
   } = useSimulator();
 
-  // Modal dialog states
+  // Interactive UI states
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
   const [isReferenceOpen, setIsReferenceOpen] = useState(false);
   const [isComparisonOpen, setIsComparisonOpen] = useState(false);
+  const [isVariablesWindowOpen, setIsVariablesWindowOpen] = useState(false);
+  const [selectedLine, setSelectedLine] = useState<number | null>(null);
+  const [externalMemoryJump, setExternalMemoryJump] = useState<MemoryJumpTarget | null>(null);
 
   const handleValidateClick = () => {
     validate();
   };
 
+  const handleLocateInMemory = (segment: number, offset: number) => {
+    setExternalMemoryJump({ segment, offset, nonce: Date.now() });
+  };
+
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
-      {/* Navigation Header */}
+      {/* Barra superior */}
       <Header
         theme={theme}
+        status={snapshot.status}
+        errorMessage={snapshot.errorMessage}
         onToggleTheme={toggleTheme}
+        onOpenExamples={() => setIsExamplesOpen(true)}
         onOpenReference={() => setIsReferenceOpen(true)}
       />
 
-      {/* Main View Area: Responsive 5-Section Layout Switcher */}
+      {/* Área principal responsive */}
       <main className="flex-1">
         {isDesktop ? (
           <DesktopLayout
@@ -76,17 +90,23 @@ export const App: React.FC = () => {
             status={snapshot.status}
             executedLine={snapshot.executedLine}
             nextLine={snapshot.nextLine}
+            selectedLine={selectedLine}
             nextInstructionText={snapshot.nextInstructionText}
             speedMs={speedMs}
             radix={radix}
             history={history}
             instructions={instructions}
+            variables={variables}
+            programRegions={programRegions}
             consoleLogs={consoleLogs}
             validationErrors={validationErrors}
             lastStep={lastStep}
             theme={theme}
             errorMessage={snapshot.errorMessage}
+            isVariablesWindowOpen={isVariablesWindowOpen}
+            externalMemoryJump={externalMemoryJump}
             onCodeChange={setCode}
+            onSelectLine={setSelectedLine}
             onAssemble={assemble}
             onRun={run}
             onPause={pause}
@@ -97,6 +117,8 @@ export const App: React.FC = () => {
             onClearCode={clearCode}
             onValidate={handleValidateClick}
             onEditMemoryByte={editMemoryByte}
+            onLocateInMemory={handleLocateInMemory}
+            onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
             onClearConsole={clearConsole}
             onSpeedChange={setSpeed}
             onRadixChange={setRadix}
@@ -113,17 +135,23 @@ export const App: React.FC = () => {
             status={snapshot.status}
             executedLine={snapshot.executedLine}
             nextLine={snapshot.nextLine}
+            selectedLine={selectedLine}
             nextInstructionText={snapshot.nextInstructionText}
             speedMs={speedMs}
             radix={radix}
             history={history}
             instructions={instructions}
+            variables={variables}
+            programRegions={programRegions}
             consoleLogs={consoleLogs}
             validationErrors={validationErrors}
             lastStep={lastStep}
             theme={theme}
             errorMessage={snapshot.errorMessage}
+            isVariablesWindowOpen={isVariablesWindowOpen}
+            externalMemoryJump={externalMemoryJump}
             onCodeChange={setCode}
+            onSelectLine={setSelectedLine}
             onAssemble={assemble}
             onRun={run}
             onPause={pause}
@@ -134,6 +162,8 @@ export const App: React.FC = () => {
             onClearCode={clearCode}
             onValidate={handleValidateClick}
             onEditMemoryByte={editMemoryByte}
+            onLocateInMemory={handleLocateInMemory}
+            onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
             onClearConsole={clearConsole}
             onSpeedChange={setSpeed}
             onRadixChange={setRadix}
@@ -143,7 +173,18 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Educational Modals */}
+      {/* Ventana Flotante Compacta y Redimensionable de Variables (estilo EMU8086) */}
+      <VariablesWindow
+        isOpen={isVariablesWindowOpen}
+        variables={variables}
+        memory={cpu.memory}
+        registers={cpu.registers}
+        memoryVersion={snapshot.memoryVersion}
+        onClose={() => setIsVariablesWindowOpen(false)}
+        onLocateInMemory={handleLocateInMemory}
+      />
+
+      {/* Modales Educativos */}
       <ExamplesModal
         isOpen={isExamplesOpen}
         onClose={() => setIsExamplesOpen(false)}
