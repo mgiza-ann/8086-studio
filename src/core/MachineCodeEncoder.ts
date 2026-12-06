@@ -437,6 +437,12 @@ export class MachineCodeEncoder {
       MachineCodeEncoder.pushImm16(bytes, rel16);
     }
 
+    // 14. INT imm8 (Software Interrupt 0xCD imm8, e.g. INT 21H -> CD 21)
+    else if (op === 'INT' && operands.length === 1) {
+      const intNum = Number(operands[0].value) & 0xFF;
+      bytes.push(0xCD, intNum);
+    }
+
     // Fallback if empty
     if (bytes.length === 0) {
       bytes.push(0x90);

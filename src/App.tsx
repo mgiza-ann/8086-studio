@@ -30,6 +30,7 @@ export const App: React.FC = () => {
     history,
     instructions,
     variables,
+    screenOutput,
     programRegions,
     consoleLogs,
     validationErrors,
@@ -93,6 +94,7 @@ export const App: React.FC = () => {
               flags={cpu.flags}
               memory={cpu.memory}
               memoryVersion={snapshot.memoryVersion}
+              screenOutput={screenOutput}
               status={snapshot.status}
               executedLine={snapshot.executedLine}
               nextLine={snapshot.nextLine}

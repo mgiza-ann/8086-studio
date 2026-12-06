@@ -43,6 +43,8 @@ export class CPU {
   private history: HistoryStep[] = [];
   private stepCount: number = 0;
   private callDepth: number = 0;
+  private screenOutput: string = '';
+  private screenHistory: string[] = [];
 
   constructor() {
     this.registers = new Registers();
@@ -192,6 +194,14 @@ export class CPU {
     return this.stepCount;
   }
 
+  public getScreenOutput(): string {
+    return this.screenOutput;
+  }
+
+  public clearScreen(): void {
+    this.screenOutput = '';
+  }
+
   public reset(): void {
     this.registers.reset(false);
     this.flags.reset();
@@ -210,6 +220,8 @@ export class CPU {
     this.history = [];
     this.stepCount = 0;
     this.callDepth = 0;
+    this.screenOutput = '';
+    this.screenHistory = [];
   }
 
   public resetRegistersOnly(): void {
@@ -226,6 +238,8 @@ export class CPU {
     this.history = [];
     this.stepCount = 0;
     this.callDepth = 0;
+    this.screenOutput = '';
+    this.screenHistory = [];
     this.memory.clearRecentlyModified();
   }
 
@@ -350,6 +364,7 @@ export class CPU {
     const inst = this.instructions[this.currentInstructionIndex];
     const initialRegSnapshot = this.registers.getRawValues();
     const initialFlagsSnapshot = this.flags.getState();
+    const prevScreenOutput = this.screenOutput;
     const memoryChanges: MemoryChange[] = [];
 
     this.registers.snapshotPrevious();
@@ -966,6 +981,51 @@ export class CPU {
           break;
         }
 
+        case 'INT': {
+          if (ops.length !== 1) throw new Error('INT requiere 1 operando (número de interrupción)');
+          const vector = this.evaluateOperand(ops[0], 8);
+          if (vector === 0x20) {
+            this.status = 'halted';
+            explanation = 'Interrupción DOS INT 20H: finaliza programa .COM';
+          } else if (vector === 0x21) {
+            const ah = this.registers.get('AH');
+            if (ah === 0x02) {
+              const ch = String.fromCharCode(this.registers.get('DL'));
+              this.screenOutput += ch;
+              explanation = `INT 21H (AH=02H): imprime carácter '${ch}' en la pantalla (screen)`;
+            } else if (ah === 0x09) {
+              const ds = this.registers.get('DS');
+              let dx = this.registers.get('DX');
+              let printed = '';
+              for (let guard = 0; guard < 512; guard++) {
+                const byte = this.memory.readByteSeg(ds, dx);
+                if (byte === 0x24 || byte === 0x00) break; // '$' or NUL terminator
+                printed += String.fromCharCode(byte);
+                dx = (dx + 1) & 0xFFFF;
+              }
+              this.screenOutput += printed;
+              explanation = `INT 21H (AH=09H): imprime cadena "${printed}" desde DS:DX en la pantalla`;
+            } else if (ah === 0x4C) {
+              this.status = 'halted';
+              explanation = `INT 21H (AH=4CH): termina ejecución con código de salida ${toHex(this.registers.get('AL'), 2)}`;
+            } else {
+              explanation = `INT 21H (función AH=${toHex(ah, 2)} simulada sin salida adicional)`;
+            }
+          } else if (vector === 0x10) {
+            const ah = this.registers.get('AH');
+            if (ah === 0x0E) {
+              const ch = String.fromCharCode(this.registers.get('AL'));
+              this.screenOutput += ch;
+              explanation = `INT 10H (AH=0EH BIOS teletype): imprime carácter '${ch}' en pantalla`;
+            } else {
+              explanation = `INT 10H (servicio de video BIOS AH=${toHex(ah, 2)})`;
+            }
+          } else {
+            explanation = `Interrupción de software INT ${toHex(vector, 2)}`;
+          }
+          break;
+        }
+
         case 'CLC': {
           this.flags.set('CF', false);
           explanation = 'Limpia bandera de acarreo (CF = 0)';
@@ -1066,6 +1126,7 @@ export class CPU {
       };
 
       this.history.push(stepRecord);
+      this.screenHistory.push(prevScreenOutput);
       return stepRecord;
     } catch (err: unknown) {
       this.status = 'error';
@@ -1082,6 +1143,7 @@ export class CPU {
     if (this.history.length === 0) return false;
 
     const lastStep = this.history.pop()!;
+    this.screenOutput = this.screenHistory.pop() ?? '';
     this.stepCount = Math.max(0, this.stepCount - 1);
     this.callDepth = this.history.reduce((depth, s) => {
       if (s.opcode === 'CALL') return depth + 1;

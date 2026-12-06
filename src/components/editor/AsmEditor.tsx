@@ -103,7 +103,7 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
           'INC', 'DEC', 'NEG', 'AND', 'OR', 'XOR', 'NOT', 'TEST', 'CMP', 'JMP', 'JE', 'JZ',
           'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE', 'JG', 'JL', 'JGE', 'JLE', 'LOOP',
           'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'PUSH', 'POP', 'CALL', 'RET', 'SHL', 'SAL',
-          'SHR', 'SAR', 'ROL', 'ROR', 'RCL', 'RCR', 'NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI',
+          'SHR', 'SAR', 'ROL', 'ROR', 'RCL', 'RCR', 'NOP', 'HLT', 'INT', 'CLC', 'STC', 'CLI', 'STI',
           'CLD', 'STD', 'DB', 'DW', 'ORG', 'EQU', 'LABEL', 'OFFSET', 'BYTE', 'WORD', 'PTR',
           'NAME', 'TITLE', 'END',
         ],

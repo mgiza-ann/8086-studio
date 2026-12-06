@@ -32,6 +32,7 @@ export function useSimulator() {
   const [validationErrors, setValidationErrors] = useState<ParseError[]>([]);
   const [instructions, setInstructions] = useState<Instruction[]>([]);
   const [variables, setVariables] = useState<VariableSymbol[]>([]);
+  const [screenOutput, setScreenOutput] = useState<string>('');
   const [programRegions, setProgramRegions] = useState<ProgramMemoryRegions>(() =>
     controller.getCPU().getProgramRegions()
   );
@@ -54,6 +55,7 @@ export function useSimulator() {
       setValidationErrors(controller.getValidationErrors());
       setInstructions(controller.getCPU().getInstructions());
       setVariables(controller.getCPU().getVariables());
+      setScreenOutput(controller.getCPU().getScreenOutput());
       setProgramRegions(controller.getCPU().getProgramRegions());
     });
     return unsubscribe;
@@ -130,6 +132,7 @@ export function useSimulator() {
     history,
     instructions,
     variables,
+    screenOutput,
     programRegions,
     consoleLogs,
     validationErrors,

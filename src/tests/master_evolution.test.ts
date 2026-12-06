@@ -245,4 +245,38 @@ describe('Master Evolution: EQU, LABEL, OFFSET, RCL, RCR & Strict 8086 Validatio
     expect(cpu.memory.readByte(0x07108)).toBe(0x05); // datoA = 05h
     expect(cpu.memory.readByte(0x07109)).toBe(0x0F); // datoB = 0Fh
   });
+
+  it('executes INT 21H (AH=09H screen print & AH=4CH exit), encodes CD 21 and supports screen Undo', () => {
+    const code = `
+      ORG 100H
+      MOV AH, 09H
+      MOV DX, OFFSET msg
+      INT 21H
+      MOV AX, 4C00H
+      INT 21H
+      msg DB 'Hola 8086!$'
+    `;
+    const asm = Assembler.assemble(code);
+    expect(asm.success).toBe(true);
+    expect(asm.instructions[2].machineCodeHex).toBe('CD 21');
+    expect(Disassembler.disassembleOne([0xCD, 0x21], 0x0105).mnemonic).toBe('INT 21H');
+
+    const cpu = new CPU();
+    cpu.loadProgram(code);
+    cpu.step(); // MOV AH, 09H
+    cpu.step(); // MOV DX, OFFSET msg
+    cpu.step(); // INT 21H -> prints string
+    expect(cpu.getScreenOutput()).toBe('Hola 8086!');
+
+    // Step backward must restore screen output!
+    expect(cpu.stepBackward()).toBe(true);
+    expect(cpu.getScreenOutput()).toBe('');
+
+    // Re-execute to completion
+    cpu.step(); // INT 21H (print)
+    cpu.step(); // MOV AX, 4C00H
+    cpu.step(); // INT 21H (exit)
+    expect(cpu.getScreenOutput()).toBe('Hola 8086!');
+    expect(cpu.getStatus()).toBe('halted');
+  });
 });

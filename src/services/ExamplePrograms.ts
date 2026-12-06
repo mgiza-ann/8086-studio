@@ -33,6 +33,30 @@ datoB db 10 ; hex=0Ah or bin=00001010b
 `
   },
   {
+    id: 'emu8086-int21h-screen',
+    title: 'Clase EMU8086: Imprimir en Pantalla (INT 21H - screen)',
+    category: 'Avanzado',
+    description: 'Utiliza la interrupción DOS INT 21H (AH=09H y AH=4CH) igual que en EMU8086 para mostrar una cadena de texto en la ventana "screen" del emulador.',
+    learningObjectives: [
+      'Cargar la dirección de una cadena en DX mediante OFFSET',
+      'Invocar la interrupción INT 21H (código máquina CD 21) con AH=09H',
+      'Visualizar la salida en vivo en el botón "screen" del emulador',
+      'Finalizar el programa con MOV AX, 4C00H e INT 21H'
+    ],
+    code: `; Impresión en pantalla usando INT 21H (EMU8086)
+ORG 100H
+
+MOV AH, 09H          ; Función 09H: imprimir cadena terminada en '$'
+MOV DX, OFFSET msg   ; Dirección de la cadena en DS:DX
+INT 21H              ; Código máquina: CD 21 -> imprime en "screen"
+
+MOV AX, 4C00H        ; Función 4CH: finalizar programa
+INT 21H
+
+msg DB 'Hola desde 8086 Studio!$'
+`
+  },
+  {
     id: 'ejemplo-1-suma-inmediatos',
     title: 'Ejemplo 1: Suma de valores inmediatos (ORG 100H)',
     category: 'Aritmética',

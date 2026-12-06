@@ -679,6 +679,25 @@ export class Disassembler {
       mnemonic = `${name} ${toHex(target, 4)}`;
     }
 
+    // 21. INT imm8 (0xCD)
+    else if (op === 0xCD) {
+      const intNum = bytes[idx] ?? 0;
+      idx++;
+      annotations.push({
+        hex: Disassembler.bHex(op),
+        bin: Disassembler.bBin(op),
+        role: 'Opcode',
+        detail: 'Interrupción de software (INT imm8)',
+      });
+      annotations.push({
+        hex: Disassembler.bHex(intNum),
+        bin: Disassembler.bBin(intNum),
+        role: 'Inmediato',
+        detail: `Vector de interrupción ${toHex(intNum, 2)}`,
+      });
+      mnemonic = `INT ${toHex(intNum, 2)}`;
+    }
+
     const usedBytes = bytes.slice(0, Math.min(idx, bytes.length));
     return {
       offset: startOffset,

@@ -27,7 +27,7 @@ export interface ParseResult {
 
 const ZERO_OP_INSTRUCTIONS = new Set(['NOP', 'HLT', 'CLC', 'STC', 'CLI', 'STI', 'CLD', 'STD', 'RET']);
 const ONE_OP_INSTRUCTIONS = new Set([
-  'INC', 'DEC', 'NEG', 'MUL', 'IMUL', 'DIV', 'IDIV', 'NOT', 'PUSH', 'POP',
+  'INC', 'DEC', 'NEG', 'MUL', 'IMUL', 'DIV', 'IDIV', 'NOT', 'PUSH', 'POP', 'INT',
   'JMP', 'JE', 'JZ', 'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE',
   'JG', 'JL', 'JGE', 'JLE', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'CALL',
 ]);
