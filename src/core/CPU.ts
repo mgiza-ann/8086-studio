@@ -78,6 +78,18 @@ export class CPU {
     this.codeAddresses.clear();
     this.dataAddresses.clear();
 
+    // Authentic .COM memory model (ORG 100H): CS = DS = SS = ES = 0700H, SP = FFFEH (matches EMU8086)
+    if (result.startOffset >= 0x0100) {
+      this.registers = new Registers({
+        CS: 0x0700,
+        DS: 0x0700,
+        SS: 0x0700,
+        ES: 0x0700,
+        SP: 0xFFFE,
+        IP: result.startOffset,
+      });
+    }
+
     const csVal = this.registers.get('CS');
     for (let i = 0; i < this.instructions.length; i++) {
       const inst = this.instructions[i];

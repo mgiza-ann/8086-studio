@@ -179,14 +179,14 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
     return result;
   }, [memory, viewSegment, viewBaseOffset, memoryVersion, registers]);
 
-  // Stack data
+  // Stack data (handles 16-bit wrap-around e.g. SP = FFFEH in .COM mode)
   const stackData = useMemo(() => {
     const ss = registers.get('SS');
     const sp = registers.get('SP');
     const stackEntries: { offset: number; physical: number; word: number; low: number; high: number; isTop: boolean }[] = [];
 
-    const startSp = Math.max(0, sp - 4);
-    for (let currentSp = startSp; currentSp <= startSp + 24; currentSp += 2) {
+    for (let delta = -6; delta <= 14; delta += 2) {
+      const currentSp = (sp + delta) & 0xFFFF;
       const physical = Memory.toPhysicalAddress(ss, currentSp);
       const low = memory.readByte(physical);
       const high = memory.readByte((physical + 1) & 0xFFFFF);

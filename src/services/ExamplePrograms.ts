@@ -14,6 +14,25 @@ export interface ExampleProgram {
 
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
+    id: 'emu8086-clase-datoA-datoB',
+    title: 'Clase EMU8086: Suma en variable (datoA + datoB)',
+    category: 'Memoria y Pila',
+    description: 'Ejemplo clásico de clase EMU8086: lee datoA (5) en AL y lo suma directamente en la variable datoB (10 → 15 = 0Fh), generando exactamente los bytes A0 08 01 00 06 09 01 C3 05 0A en 07100..07109.',
+    learningObjectives: [
+      'Ver CS=DS=SS=ES=0700H y SP=FFFEH en modo .COM (ORG 100H)',
+      'Observar los bytes en vivo en 07100..07109 junto al desensamblado',
+      'Comprobar cómo datoB cambia de 0Ah (10) a 0Fh (15) en memoria real y en Variables'
+    ],
+    code: `org 100h
+mov al, datoA
+add datoB, al
+ret
+
+datoA db 5  ; bin=00000101b
+datoB db 10 ; hex=0Ah or bin=00001010b
+`
+  },
+  {
     id: 'ejemplo-1-suma-inmediatos',
     title: 'Ejemplo 1: Suma de valores inmediatos (ORG 100H)',
     category: 'Aritmética',

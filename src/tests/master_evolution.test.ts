@@ -210,4 +210,39 @@ describe('Master Evolution: EQU, LABEL, OFFSET, RCL, RCR & Strict 8086 Validatio
     expect(invalid2.success).toBe(false);
     expect(invalid2.errors[0].message).toContain('Incompatibilidad de tamaño');
   });
+
+  it('matches the classroom EMU8086 screenshot byte-for-byte at 07100..07109 (datoA + datoB)', () => {
+    const code = `
+      org 100h
+      mov al, datoA
+      add datoB, al
+      ret
+
+      datoA db 5  ; bin=00000101b
+      datoB db 10 ; hex=0Ah or bin=00001010b
+    `;
+    const cpu = new CPU();
+    expect(cpu.loadProgram(code).success).toBe(true);
+
+    // Unified .COM segments matching EMU8086
+    expect(cpu.registers.get('CS')).toBe(0x0700);
+    expect(cpu.registers.get('DS')).toBe(0x0700);
+    expect(cpu.registers.get('SS')).toBe(0x0700);
+    expect(cpu.registers.get('ES')).toBe(0x0700);
+    expect(cpu.registers.get('SP')).toBe(0xFFFE);
+    expect(cpu.registers.get('IP')).toBe(0x0100);
+
+    // Exact initial bytes at physical 07100..07109: A0 08 01 00 06 09 01 C3 05 0A
+    const initialBytes = Array.from({ length: 10 }, (_, i) => cpu.memory.readByte(0x07100 + i));
+    expect(initialBytes).toEqual([0xA0, 0x08, 0x01, 0x00, 0x06, 0x09, 0x01, 0xC3, 0x05, 0x0A]);
+
+    cpu.step(); // mov al, datoA -> AL = 05h, IP = 0103h
+    expect(cpu.registers.get('AL')).toBe(0x05);
+    expect(cpu.registers.get('IP')).toBe(0x0103);
+
+    cpu.step(); // add datoB, al -> [07109] = 0Fh (15), IP = 0107h
+    expect(cpu.registers.get('IP')).toBe(0x0107);
+    expect(cpu.memory.readByte(0x07108)).toBe(0x05); // datoA = 05h
+    expect(cpu.memory.readByte(0x07109)).toBe(0x0F); // datoB = 0Fh
+  });
 });

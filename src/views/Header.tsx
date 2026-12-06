@@ -5,22 +5,26 @@
 
 import React from 'react';
 import { ExecutionStatus } from '../models/CPUState';
-import { Cpu, Sun, Moon, BookOpen, Sparkles, AlertTriangle, StopCircle } from 'lucide-react';
+import { Cpu, Sun, Moon, BookOpen, Sparkles, AlertTriangle, StopCircle, LayoutGrid } from 'lucide-react';
 
 interface HeaderProps {
   theme: 'dark' | 'light';
+  layoutMode: 'emu8086' | 'studio';
   status: ExecutionStatus;
   errorMessage?: string;
   onToggleTheme: () => void;
+  onLayoutModeChange: (mode: 'emu8086' | 'studio') => void;
   onOpenExamples: () => void;
   onOpenReference: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   theme,
+  layoutMode,
   status,
   errorMessage,
   onToggleTheme,
+  onLayoutModeChange,
   onOpenExamples,
   onOpenReference,
 }) => {
@@ -79,8 +83,37 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons: Ejemplos, Referencia, Theme Toggle */}
+        {/* Action Buttons: Layout Switcher, Ejemplos, Referencia, Theme Toggle */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* EMU8086 vs Studio Layout Toggle */}
+          <div className="hidden lg:flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => onLayoutModeChange('emu8086')}
+              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors ${
+                layoutMode === 'emu8086'
+                  ? 'bg-amber-500 text-black font-bold shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+              title="Vista clásica estilo EMU8086 (Emulador + Código + Variables)"
+            >
+              <LayoutGrid className="w-3 h-3" />
+              <span>EMU8086</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onLayoutModeChange('studio')}
+              className={`px-2 py-1 rounded-md transition-colors ${
+                layoutMode === 'studio'
+                  ? 'bg-cyan-500 text-black font-bold shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+              title="Vista expandida 8086 Studio"
+            >
+              <span>Studio</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onOpenExamples}
