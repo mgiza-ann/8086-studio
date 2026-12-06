@@ -53,10 +53,10 @@ export const VariablesPanel: React.FC<VariablesPanelProps> = ({
             <button
               onClick={onOpenFloatingWindow}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition-colors"
-              title="Abrir como ventana flotante compacta estilo EMU8086"
+              title="Abrir como ventana flotante compacta"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Ventana compacta EMU8086</span>
+              <span>Ventana flotante</span>
             </button>
           )}
         </div>

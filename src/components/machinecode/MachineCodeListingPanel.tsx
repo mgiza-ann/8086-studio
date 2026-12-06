@@ -84,7 +84,7 @@ export const MachineCodeListingPanel: React.FC<MachineCodeListingPanelProps> = (
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
               <span>Código Máquina y Desensamblador</span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400">
-                EMU8086
+                8086
               </span>
             </h2>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">

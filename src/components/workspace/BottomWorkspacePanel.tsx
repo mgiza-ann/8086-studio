@@ -199,7 +199,7 @@ export const BottomWorkspacePanel: React.FC<BottomWorkspacePanelProps> = ({
               ? 'border-teal-500 bg-teal-500/15 text-teal-700 dark:text-teal-300'
               : 'border-slate-200 dark:border-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
           }`}
-          title="Abrir o cerrar la ventana compacta flotante de Variables estilo EMU8086"
+          title="Abrir o cerrar la ventana compacta flotante de Variables"
         >
           <ExternalLink className="w-3.5 h-3.5" />
           <span>{isVariablesWindowOpen ? 'Ocultar ventana Variables' : 'Ventana Variables'}</span>

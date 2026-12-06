@@ -663,7 +663,7 @@ export const QuickReferenceModal: React.FC<QuickReferenceModalProps> = ({ isOpen
                 ['EQU (Constante)', 'MAX EQU 15', 'Define un símbolo constante que se sustituye por su valor inmediato en ensamblado (no ocupa RAM).'],
                 ['LABEL (Alias)', 'miByte LABEL BYTE', 'Define un símbolo tipado (BYTE o WORD) en la dirección actual sin reservar espacio extra.'],
                 ['OFFSET', 'MOV BX, OFFSET dataA', 'Obtiene la dirección de desplazamiento (offset) de una variable en lugar de su contenido.'],
-                ['NAME / TITLE / END', 'name "ejemplo1"', 'Directivas de metadatos y fin de archivo compatibles con programas de EMU8086.'],
+                ['NAME / TITLE / END', 'name "ejemplo1"', 'Directivas de metadatos y fin de archivo compatibles con ensambladores Intel 8086.'],
               ].map(([title, ex, desc]) => (
                 <div key={title} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                   <div className="font-bold text-teal-600 dark:text-teal-400">{title}</div>

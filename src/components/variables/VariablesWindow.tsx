@@ -52,7 +52,7 @@ export const VariablesWindow: React.FC<VariablesWindowProps> = ({
             <Variable className="w-3.5 h-3.5" />
           </div>
           <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-            Variables (EMU8086)
+            Variables
           </span>
           <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 font-bold">
             {variables.length}

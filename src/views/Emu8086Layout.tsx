@@ -25,17 +25,11 @@ import { AsmEditor } from '../components/editor/AsmEditor';
 import { FlagsPanel } from '../components/flags/FlagsPanel';
 import { MemoryPanel, MemoryJumpTarget } from '../components/memory/MemoryPanel';
 import { HistoryPanel } from '../components/history/HistoryPanel';
+import { ControlToolbar } from '../components/controls/ControlToolbar';
 import { toHex, toDec, toBin, formatAddress, formatPhysicalAddress } from '../utils/Formatters';
 import {
   Cpu,
   FolderOpen,
-  RotateCw,
-  StepBack,
-  StepForward,
-  FastForward,
-  Pause,
-  Square,
-  CheckCircle,
   Trash2,
   Variable,
   Edit3,
@@ -375,154 +369,61 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
 
   return (
     <div className="max-w-[1440px] mx-auto p-2.5 sm:p-3.5 flex flex-col gap-3 font-sans">
-      {/* MAIN EMU8086 WORKSPACE: Left = Classic Emulator Window | Right = Source Code + Variables */}
+      {/* Barra completa de ejecución (Ensamblar · Ejecutar/Pausar · Paso a paso · Retroceder · Detener · Reiniciar · Validar · Limpiar · Velocidad) */}
+      <ControlToolbar
+        status={status}
+        speedMs={speedMs}
+        errorMessage={errorMessage}
+        onAssemble={onAssemble}
+        onRun={onRun}
+        onPause={onPause}
+        onStepForward={onStepForward}
+        onStepBackward={onStepBackward}
+        onStop={onStop}
+        onReset={onReset}
+        onValidate={onValidate}
+        onClearCode={onClearCode}
+        onSpeedChange={onSpeedChange}
+      />
+
+      {/* Área principal en 2 lados: Izquierda = Emulador Intel 8086 | Derecha = Editor Assembly + Variables */}
       <div className="grid grid-cols-12 gap-3 items-stretch">
-        {/* ================= LEFT WINDOW: CLASSIC EMU8086 EMULATOR ================= */}
+        {/* ================= VENTANA IZQUIERDA: EMULADOR INTEL 8086 ================= */}
         <div
           className={`col-span-12 ${
             showSourceWindow ? 'lg:col-span-7' : 'lg:col-span-12'
           } bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl shadow-md overflow-hidden flex flex-col`}
         >
-          {/* Classic Blue Window Title Bar (emulator: 8086_program.com) */}
+          {/* Barra de título del Emulador */}
           <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 text-white px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold">
               <Cpu className="w-4 h-4 text-amber-300" />
-              <span className="font-mono tracking-tight">emulator: 8086_studio.com</span>
+              <span className="font-mono tracking-tight">Emulador Intel 8086</span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/25">
                 {formatAddress(csVal, ipVal)}
               </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[10px]">
-              <button
-                type="button"
-                onClick={onAssemble}
-                disabled={isRunning}
-                className="px-2 py-0.5 rounded bg-amber-400 hover:bg-amber-300 text-black font-bold transition-colors disabled:opacity-50"
-                title="Ensamblar código fuente a código máquina Intel 8086"
-              >
-                Ensamblar
-              </button>
-              <button
-                type="button"
-                onClick={onValidate}
-                className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white font-semibold transition-colors"
-                title="Validar sintaxis sin ejecutar"
-              >
-                <CheckCircle className="w-3 h-3" />
-                <span>Validar</span>
-              </button>
-              <button
-                type="button"
-                onClick={onStop}
-                className="flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/80 hover:bg-rose-500 text-white font-semibold transition-colors"
-                title="Detener ejecución"
-              >
-                <Square className="w-2.5 h-2.5 fill-current" />
-                <span>Detener</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClearCode}
-                className="p-1 rounded bg-white/10 hover:bg-rose-500 text-white transition-colors"
-                title="Limpiar código del editor"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-
-          {/* Classic EMU8086 Top Action Strip: Load | reload | step back | single step | run | step delay ms */}
-          <div className="bg-slate-100 dark:bg-slate-950 px-2.5 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={handleLoadAsmFile}
-                className="flex flex-col items-center justify-center min-w-[58px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] font-semibold shadow-sm transition-all active:scale-95"
-                title="Cargar archivo .asm desde tu equipo"
-              >
-                <FolderOpen className="w-4 h-4 text-amber-500 mb-0.5" />
-                <span>Load</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onReset}
-                className="flex flex-col items-center justify-center min-w-[58px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px] font-semibold shadow-sm transition-all active:scale-95"
-                title="Recargar y reiniciar el programa al inicio"
-              >
-                <RotateCw className="w-4 h-4 text-blue-500 mb-0.5" />
-                <span>reload</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onStepBackward}
-                disabled={isRunning || history.length === 0}
-                className="flex flex-col items-center justify-center min-w-[66px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 text-slate-800 dark:text-slate-200 text-[11px] font-semibold shadow-sm transition-all active:scale-95"
-                title="Retroceder exactamente una instrucción (restaura registros, FLAGS, memoria e IP)"
-              >
-                <StepBack className="w-4 h-4 text-slate-600 dark:text-slate-300 mb-0.5" />
-                <span>step back</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onStepForward}
-                disabled={isRunning}
-                className="flex flex-col items-center justify-center min-w-[74px] px-2.5 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-45 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold shadow-sm transition-all active:scale-95"
-                title="Ejecutar una sola instrucción (Paso a paso)"
-              >
-                <StepForward className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mb-0.5" />
-                <span>single step</span>
-              </button>
-
-              {!isRunning ? (
-                <button
-                  type="button"
-                  onClick={onRun}
-                  className="flex flex-col items-center justify-center min-w-[58px] px-2.5 py-1.5 rounded-lg border border-blue-500/60 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-800 dark:text-blue-300 text-[11px] font-bold shadow-sm transition-all active:scale-95"
-                  title="Ejecutar programa automáticamente"
-                >
-                  <FastForward className="w-4 h-4 text-blue-600 dark:text-blue-400 mb-0.5" />
-                  <span>run</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onPause}
-                  className="flex flex-col items-center justify-center min-w-[58px] px-2.5 py-1.5 rounded-lg border border-amber-500 bg-amber-400 hover:bg-amber-500 text-black text-[11px] font-bold shadow-sm transition-all active:scale-95"
-                  title="Pausar ejecución"
-                >
-                  <Pause className="w-4 h-4 fill-current mb-0.5" />
-                  <span>pause</span>
-                </button>
-              )}
-            </div>
-
-            {/* Step delay ms slider (exact EMU8086 control!) */}
-            <div className="flex flex-col gap-0.5 min-w-[130px] px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <input
-                type="range"
-                min={50}
-                max={1500}
-                step={50}
-                value={speedMs}
-                onChange={e => onSpeedChange(Number(e.target.value))}
-                className="w-full accent-blue-600 cursor-pointer h-1.5"
-              />
-              <span className="text-[10px] font-mono text-center text-slate-600 dark:text-slate-400">
-                step delay ms: <strong className="text-blue-600 dark:text-blue-400">{speedMs}</strong>
+              <span className="text-[10px] font-mono text-blue-100 hidden sm:inline">
+                (Física: {formatPhysicalAddress(currentIpPhysical)})
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={handleLoadAsmFile}
+              className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition-colors"
+              title="Cargar archivo .asm local"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-amber-300" />
+              <span>Cargar .asm</span>
+            </button>
           </div>
 
-          {/* 3-Column Classic EMU8086 Interior: Registers | Memory Byte Stream | Disassembly */}
+          {/* Interior en 3 columnas: Registros H|L | Memoria byte a byte | Desensamblado */}
           <div className="flex-1 grid grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800 overflow-hidden">
             {/* COL 1: Compact Registers (H | L) */}
             <div className="col-span-12 sm:col-span-4 xl:col-span-3 p-2 bg-slate-50/80 dark:bg-slate-950/50 flex flex-col gap-1 overflow-y-auto">
               <div className="flex items-center justify-between text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 pb-1 border-b border-slate-200 dark:border-slate-800">
-                <span>registers</span>
+                <span>Registros</span>
                 <div className="flex items-center gap-0.5">
                   {(['HEX', 'DEC'] as const).map(mode => (
                     <button

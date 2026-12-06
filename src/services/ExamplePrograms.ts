@@ -14,10 +14,10 @@ export interface ExampleProgram {
 
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
-    id: 'emu8086-clase-datoA-datoB',
-    title: 'Clase EMU8086: Suma en variable (datoA + datoB)',
+    id: 'clase-datoA-datoB',
+    title: 'Suma directa en variable (datoA + datoB)',
     category: 'Memoria y Pila',
-    description: 'Ejemplo clásico de clase EMU8086: lee datoA (5) en AL y lo suma directamente en la variable datoB (10 → 15 = 0Fh), generando exactamente los bytes A0 08 01 00 06 09 01 C3 05 0A en 07100..07109.',
+    description: 'Lee datoA (5) en AL y lo suma directamente en la variable datoB (10 → 15 = 0Fh), generando los bytes A0 08 01 00 06 09 01 C3 05 0A en 07100..07109.',
     learningObjectives: [
       'Ver CS=DS=SS=ES=0700H y SP=FFFEH en modo .COM (ORG 100H)',
       'Observar los bytes en vivo en 07100..07109 junto al desensamblado',
@@ -33,22 +33,22 @@ datoB db 10 ; hex=0Ah or bin=00001010b
 `
   },
   {
-    id: 'emu8086-int21h-screen',
-    title: 'Clase EMU8086: Imprimir en Pantalla (INT 21H - screen)',
+    id: 'int21h-screen',
+    title: 'Imprimir en Pantalla (INT 21H — screen)',
     category: 'Avanzado',
-    description: 'Utiliza la interrupción DOS INT 21H (AH=09H y AH=4CH) igual que en EMU8086 para mostrar una cadena de texto en la ventana "screen" del emulador.',
+    description: 'Utiliza la interrupción DOS INT 21H (AH=09H y AH=4CH) para mostrar una cadena de texto en la ventana "screen" del simulador.',
     learningObjectives: [
       'Cargar la dirección de una cadena en DX mediante OFFSET',
       'Invocar la interrupción INT 21H (código máquina CD 21) con AH=09H',
-      'Visualizar la salida en vivo en el botón "screen" del emulador',
+      'Visualizar la salida en vivo en la pantalla del simulador',
       'Finalizar el programa con MOV AX, 4C00H e INT 21H'
     ],
-    code: `; Impresión en pantalla usando INT 21H (EMU8086)
+    code: `; Impresión en pantalla usando INT 21H
 ORG 100H
 
 MOV AH, 09H          ; Función 09H: imprimir cadena terminada en '$'
 MOV DX, OFFSET msg   ; Dirección de la cadena en DS:DX
-INT 21H              ; Código máquina: CD 21 -> imprime en "screen"
+INT 21H              ; Código máquina: CD 21 -> imprime en pantalla
 
 MOV AX, 4C00H        ; Función 4CH: finalizar programa
 INT 21H
