@@ -637,54 +637,54 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
             </div>
           </div>
 
-          {/* EXACT 8 EMU8086 BOTTOM BUTTONS: screen | source | reset | aux | vars | debug | stack | flags */}
+          {/* Barra inferior de 8 herramientas del emulador en español */}
           <div className="bg-slate-100 dark:bg-slate-950 p-2 border-t border-slate-300 dark:border-slate-700 grid grid-cols-4 sm:grid-cols-8 gap-1.5 text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => setBottomPanel('screen')}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 bottomPanel === 'screen'
                   ? 'border-blue-600 bg-blue-600 text-white font-bold shadow-sm'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
-              title="Abrir pantalla del emulador (salida de INT 21H / INT 10H)"
+              title="Ver salida de texto impresa por el programa (INT 21H / INT 10H)"
             >
-              screen{screenOutput.length > 0 ? ' •' : ''}
+              Pantalla{screenOutput.length > 0 ? ' •' : ''}
             </button>
 
             <button
               type="button"
               onClick={() => setShowSourceWindow(prev => !prev)}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 showSourceWindow
                   ? 'border-cyan-500 bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 font-bold'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
-              title="Mostrar u ocultar la ventana de código fuente (original source code)"
+              title="Mostrar u ocultar el editor de código Assembly"
             >
-              source
+              Código
             </button>
 
             <button
               type="button"
               onClick={onReset}
-              className="py-1.5 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-400 text-slate-800 dark:text-slate-200 text-center transition-all active:scale-95"
-              title="Reiniciar CPU, registros, banderas, memoria y pantalla"
+              className="py-1.5 px-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-400 text-slate-800 dark:text-slate-200 text-center transition-all active:scale-95"
+              title="Reiniciar CPU, registros, banderas, memoria y pantalla al inicio"
             >
-              reset
+              Reiniciar
             </button>
 
             <button
               type="button"
               onClick={() => setBottomPanel('aux')}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 bottomPanel === 'aux'
                   ? 'border-purple-600 bg-purple-600 text-white font-bold shadow-sm'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
-              title="Herramientas auxiliares: Memoria completa 1 MiB y conversor HEX/DEC/BIN"
+              title="Abrir Memoria completa de 1 MiB y conversor HEX/DEC/BIN"
             >
-              aux
+              Memoria
             </button>
 
             <button
@@ -699,55 +699,55 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
                   setShowVarsPanel(false);
                 }
               }}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 showVarsPanel
                   ? 'border-teal-600 bg-teal-600 text-white font-bold shadow-sm'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
               title="Desplegar u ocultar la ventana de Variables (DB / DW)"
             >
-              vars{variables.length > 0 ? ` (${variables.length})` : ''}
+              Variables{variables.length > 0 ? ` (${variables.length})` : ''}
             </button>
 
             <button
               type="button"
               onClick={() => setBottomPanel('debug')}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 bottomPanel === 'debug'
                   ? errorCount > 0
                     ? 'border-rose-600 bg-rose-600 text-white font-bold shadow-sm'
                     : 'border-emerald-600 bg-emerald-600 text-white font-bold shadow-sm'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
-              title="Depuración: Consola de resultados, errores e Historial paso a paso"
+              title="Ver Consola de mensajes, errores e Historial paso a paso"
             >
-              debug{errorCount > 0 ? ` (${errorCount})` : ''}
+              Consola{errorCount > 0 ? ` (${errorCount})` : ''}
             </button>
 
             <button
               type="button"
               onClick={() => setBottomPanel('stack')}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 bottomPanel === 'stack'
                   ? 'border-indigo-600 bg-indigo-600 text-white font-bold shadow-sm'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
-              title="Abrir visor de pila (SS:SP LIFO)"
+              title="Abrir visor de Pila (SS:SP — PUSH / POP)"
             >
-              stack
+              Pila
             </button>
 
             <button
               type="button"
               onClick={() => setBottomPanel('flags')}
-              className={`py-1.5 px-2 rounded-md border text-center transition-all active:scale-95 ${
+              className={`py-1.5 px-1.5 rounded-md border text-center transition-all active:scale-95 ${
                 bottomPanel === 'flags'
                   ? 'border-amber-500 bg-amber-500 text-black font-bold shadow-sm'
                   : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
               }`}
-              title="Abrir registro FLAGS (16 bits HEX/BIN y 9 banderas interactivas)"
+              title="Abrir panel de Banderas FLAGS (CF, ZF, SF, OF, PF, etc.)"
             >
-              flags
+              Banderas
             </button>
           </div>
         </div>
@@ -774,14 +774,14 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
               />
             </div>
 
-            {/* Bottom-Right Window: EMU8086 Variables Window (toggled by `vars` button!) */}
+            {/* Ventana inferior derecha: Variables (controlada por el botón Variables) */}
             {showVarsPanel && (
               <div className="bg-white dark:bg-slate-900 border-2 border-teal-500/50 rounded-xl shadow-sm overflow-hidden flex flex-col flex-1">
                 <div className="bg-slate-100 dark:bg-slate-950 px-3 py-1.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Variable className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      variables
+                      Variables
                     </span>
                     <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 font-bold">
                       {variables.length}
@@ -789,7 +789,7 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 text-[10px] font-mono">
-                    <span className="text-slate-500 dark:text-slate-400 font-sans">show as:</span>
+                    <span className="text-slate-500 dark:text-slate-400 font-sans">Mostrar en:</span>
                     <div className="flex items-center bg-white dark:bg-slate-900 p-0.5 rounded border border-slate-200 dark:border-slate-800">
                       {(['HEX', 'DEC', 'BIN'] as const).map(fmt => (
                         <button
@@ -802,7 +802,7 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
                               : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
-                          {fmt.toLowerCase()}
+                          {fmt}
                         </button>
                       ))}
                     </div>
@@ -880,7 +880,7 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
                                       : 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
                                   }`}
                                 >
-                                  {isWord ? 'word' : 'byte'}
+                                  {isWord ? 'DW 16b' : 'DB 8b'}
                                 </span>
                                 <span
                                   className={`text-[10px] hidden sm:inline ${
@@ -959,7 +959,7 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
                                           ? 'hover:bg-white/20 text-white'
                                           : 'hover:bg-purple-500/20 text-purple-500'
                                       }`}
-                                      title="Localizar en Memoria 1 MiB (aux)"
+                                      title="Localizar en Memoria 1 MiB"
                                     >
                                       <MapPin className="w-3 h-3" />
                                     </button>
@@ -991,7 +991,7 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Emulator Screen (Consola 80×25 — INT 21H / INT 10H)
+                    Pantalla de Salida (Consola 80×25 — INT 21H / INT 10H)
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Salida de texto generada por interrupciones DOS/BIOS (AH=09H cadena &apos;$&apos;, AH=02H carácter, INT 10H AH=0EH)
@@ -1040,7 +1040,7 @@ export const Emu8086Layout: React.FC<Emu8086LayoutProps> = ({
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
               <div className="flex items-center gap-2 font-sans font-bold text-slate-800 dark:text-slate-200">
                 <Calculator className="w-4 h-4 text-purple-500" />
-                <span>Aux — Conversor rápido (16b):</span>
+                <span>Conversor rápido (16 bits):</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select

@@ -34,9 +34,9 @@ datoB db 10 ; hex=0Ah or bin=00001010b
   },
   {
     id: 'int21h-screen',
-    title: 'Imprimir en Pantalla (INT 21H — screen)',
+    title: 'Imprimir en Pantalla (INT 21H — Pantalla)',
     category: 'Avanzado',
-    description: 'Utiliza la interrupción DOS INT 21H (AH=09H y AH=4CH) para mostrar una cadena de texto en la ventana "screen" del simulador.',
+    description: 'Utiliza la interrupción DOS INT 21H (AH=09H y AH=4CH) para mostrar una cadena de texto en la ventana "Pantalla" del simulador.',
     learningObjectives: [
       'Cargar la dirección de una cadena en DX mediante OFFSET',
       'Invocar la interrupción INT 21H (código máquina CD 21) con AH=09H',
