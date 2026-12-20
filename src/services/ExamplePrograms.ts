@@ -3,6 +3,8 @@
  * Educational Programs Library with Explanations & Step-by-Step Learning Objectives
  */
 
+import ascensorAsm from '../programs/ascensor.asm?raw';
+
 export interface ExampleProgram {
   id: string;
   title: string;
@@ -12,7 +14,115 @@ export interface ExampleProgram {
   code: string;
 }
 
+export const SMARTLIFT_ASM_CODE = ascensorAsm;
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
+  {
+    id: 'smartlift-8086',
+    title: 'SmartLift 8086 — Controlador Completo de Ascensor (IN / OUT)',
+    category: 'Avanzado',
+    description: 'Controlador electromecánico completo en Intel 8086 que lee botones y sensores mediante IN (10h–1Ah), controla motor, puertas, freno, display y alarma mediante OUT (20h–29h) y gestiona fallos y comandos ASCII.',
+    learningObjectives: [
+      'Usar instrucciones reales IN y OUT (E4/E5/E6/E7) contra el bus virtual IOPortBus',
+      'Implementar una máquina de estados de ascensor con seguridad, peso (450 kg) y obstáculos',
+      'Consultar teclado de forma no bloqueante con INT 21h (AH=06h) sin detener sensores',
+      'Probar fallos de sensores, fallo de motor, STOP de emergencia y RESET seguro'
+    ],
+    code: ascensorAsm,
+  },
+  {
+    id: 'ascii-entrada-salida',
+    title: 'Entrada/Salida ASCII y Conversión Numérica (INT 21H AH=01H / 02H)',
+    category: 'Avanzado',
+    description: 'Lee un dígito desde la Consola ASCII con eco (INT 21H AH=01H), lo convierte a número con SUB AL, \'0\', le suma 1 y lo vuelve a convertir a carácter ASCII con ADD DL, \'0\' para mostrarlo.',
+    learningObjectives: [
+      'Leer caracteres ASCII con eco usando INT 21H (AH=01H)',
+      'Convertir carácter ASCII a valor numérico con SUB AL, \'0\'',
+      'Convertir número a carácter ASCII con ADD DL, \'0\' e imprimir con AH=02H'
+    ],
+    code: `; Entrada y conversion ASCII (INT 21H AH=01H / AH=02H / AH=09H)
+ORG 100H
+
+MOV AH, 09H
+MOV DX, OFFSET prompt
+INT 21H
+
+; Leer un digito (0..8) desde la Consola ASCII con eco
+MOV AH, 01H
+INT 21H             ; AL = codigo ASCII ingresado
+SUB AL, '0'         ; Convierte ASCII -> numero (0..8)
+INC AL              ; Suma 1 al numero
+MOV BL, AL          ; Guarda resultado en BL
+
+MOV AH, 09H
+MOV DX, OFFSET salida
+INT 21H
+
+MOV DL, BL
+ADD DL, '0'         ; Convierte numero -> caracter ASCII
+MOV AH, 02H
+INT 21H             ; Imprime digito resultante
+
+MOV AX, 4C00H
+INT 21H
+
+prompt DB 'Ingrese un digito (0-8) en la Consola ASCII: $'
+salida DB 0Ah, 'El digito siguiente es: $'
+`,
+  },
+  {
+    id: 'cuenta-regresiva-temporizador',
+    title: 'Cuenta Regresiva con Temporizador Virtual (IN AX, 18H)',
+    category: 'Lógica y Saltos',
+    description: 'Realiza una cuenta regresiva del 5 al 0 sincronizada con el temporizador virtual (puerto 18h-19h) e imprime cada dígito en ASCII; al reiniciar se restablece limpiamente.',
+    learningObjectives: [
+      'Leer el reloj virtual de 16 bits con IN AX, 18H (opcode E5 18)',
+      'Convertir el contador a ASCII (ADD DL, \'0\') y mostrarlo con INT 21H AH=02H',
+      'Comprobar reinicio limpio de registros, memoria y salida ASCII'
+    ],
+    code: `; Cuenta regresiva sincronizada con el reloj virtual (Puerto 18h)
+ORG 100H
+
+INICIO_CUENTA:
+MOV AH, 09H
+MOV DX, OFFSET titulo
+INT 21H
+
+MOV BL, 05h         ; Iniciar cuenta regresiva en 5
+
+CICLO_DIGITO:
+MOV DL, BL
+ADD DL, '0'         ; Convertir numero a ASCII
+MOV AH, 02h
+INT 21h
+MOV DL, ' '
+MOV AH, 02h
+INT 21h
+
+; Esperar 5 ticks del temporizador virtual (0.5 s simulado)
+IN  AX, 18h
+MOV CX, AX
+ESPERAR_TICK:
+IN  AX, 18h
+SUB AX, CX
+CMP AX, 0005h
+JB  ESPERAR_TICK
+
+CMP BL, 00h
+JE  FIN_CUENTA
+DEC BL
+JMP CICLO_DIGITO
+
+FIN_CUENTA:
+MOV AH, 09H
+MOV DX, OFFSET fin_msg
+INT 21H
+HLT
+
+titulo  DB 'Cuenta regresiva SmartLift: $'
+fin_msg DB 0Ah, 'Puertas listas!', 0Ah, '$'
+`,
+  },
   {
     id: 'clase-datoA-datoB',
     title: 'Suma directa en variable (datoA + datoB)',

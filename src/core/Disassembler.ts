@@ -698,6 +698,42 @@ export class Disassembler {
       mnemonic = `INT ${toHex(intNum, 2)}`;
     }
 
+    // 22. IN AL/AX, imm8 (0xE4, 0xE5) & OUT imm8, AL/AX (0xE6, 0xE7)
+    else if (op === 0xE4 || op === 0xE5 || op === 0xE6 || op === 0xE7) {
+      const isOut = op === 0xE6 || op === 0xE7;
+      const is16 = op === 0xE5 || op === 0xE7;
+      const reg = is16 ? 'AX' : 'AL';
+      const port = bytes[idx] ?? 0;
+      idx++;
+      annotations.push({
+        hex: Disassembler.bHex(op),
+        bin: Disassembler.bBin(op),
+        role: 'Opcode',
+        detail: isOut ? `OUT imm8, ${reg} (escritura a puerto)` : `IN ${reg}, imm8 (lectura de puerto)`,
+      });
+      annotations.push({
+        hex: Disassembler.bHex(port),
+        bin: Disassembler.bBin(port),
+        role: 'Inmediato',
+        detail: `Dirección de puerto E/S ${toHex(port, 2)}`,
+      });
+      mnemonic = isOut ? `OUT ${toHex(port, 2)}, ${reg}` : `IN ${reg}, ${toHex(port, 2)}`;
+    }
+
+    // 23. IN AL/AX, DX (0xEC, 0xED) & OUT DX, AL/AX (0xEE, 0xEF)
+    else if (op >= 0xEC && op <= 0xEF) {
+      const isOut = op === 0xEE || op === 0xEF;
+      const is16 = op === 0xED || op === 0xEF;
+      const reg = is16 ? 'AX' : 'AL';
+      annotations.push({
+        hex: Disassembler.bHex(op),
+        bin: Disassembler.bBin(op),
+        role: 'Opcode',
+        detail: isOut ? `OUT DX, ${reg} (escritura a puerto en DX)` : `IN ${reg}, DX (lectura de puerto en DX)`,
+      });
+      mnemonic = isOut ? `OUT DX, ${reg}` : `IN ${reg}, DX`;
+    }
+
     const usedBytes = bytes.slice(0, Math.min(idx, bytes.length));
     return {
       offset: startOffset,

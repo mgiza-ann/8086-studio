@@ -81,6 +81,26 @@ const INSTRUCTION_DOCS: InstructionDoc[] = [
     flagsEffect: 'Ninguna bandera modificada.',
     example: 'LEA AX, [BX+SI+10H]',
   },
+  {
+    mnemonic: 'IN',
+    category: 'Transferencia',
+    syntax: 'IN AL/AX, puerto | IN AL/AX, DX',
+    description: 'Lee un byte (AL) o una palabra de 16 bits (AX) desde un puerto de entrada/salida (bus IOPortBus / SmartLift). Opcodes: E4 ib, E5 ib, EC, ED.',
+    operands: 'Destino: AL o AX · Origen: puerto inmediato 00h..FFh o registro DX',
+    registersEffect: 'AL o AX recibe el dato leído del dispositivo virtual (ej. 13h = sensores de piso, 14h = peso 16-bit).',
+    flagsEffect: 'Ninguna bandera modificada.',
+    example: 'IN AL, 13h    ; Lee sensores de piso (E4 13)\nIN AX, 14h    ; Lee peso 16-bit en kg (E5 14)\nMOV DX, 0018h\nIN AX, DX     ; Lee reloj virtual (ED)',
+  },
+  {
+    mnemonic: 'OUT',
+    category: 'Transferencia',
+    syntax: 'OUT puerto, AL/AX | OUT DX, AL/AX',
+    description: 'Envía un byte (AL) o una palabra de 16 bits (AX) hacia un puerto de salida conectado a un actuador (bus IOPortBus / SmartLift). Opcodes: E6 ib, E7 ib, EE, EF.',
+    operands: 'Destino: puerto inmediato 00h..FFh o registro DX · Origen: AL o AX',
+    registersEffect: 'Sin cambios en registros; actualiza el actuador del puerto (ej. 20h = motor, 21h = puertas, 26h = freno).',
+    flagsEffect: 'Ninguna bandera modificada.',
+    example: 'MOV AL, 01h\nOUT 20h, AL   ; Motor subir (E6 20)\nMOV AL, 00h\nOUT 20h, AL   ; Motor detener (E6 20)',
+  },
   // Aritmética
   {
     mnemonic: 'ADD',

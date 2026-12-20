@@ -1,14 +1,15 @@
 /**
- * 8086 Studio - Intel 8086 Simulator
+ * 8086 Studio - Intel 8086 Simulator | SmartLift 8086
  * Main View Orchestrator (MVC Architecture adapted to React)
- * Supports Classic EMU8086 Classroom Layout (default) + Expanded Studio Layout + Responsive Mobile Layout
+ * Supports SmartLift 8086 Electromechanical View + Classic EMU8086 Layout + Expanded Studio Layout + Dark & Light Themes
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSimulator } from './hooks/useSimulator';
 import { useTheme } from './hooks/useTheme';
 import { useResponsive } from './hooks/useResponsive';
-import { Header } from './views/Header';
+import { Header, AppLayoutMode } from './views/Header';
+import { SmartLiftLayout } from './views/SmartLiftLayout';
 import { Emu8086Layout } from './views/Emu8086Layout';
 import { DesktopLayout } from './views/DesktopLayout';
 import { MobileLayout } from './views/MobileLayout';
@@ -24,6 +25,8 @@ export const App: React.FC = () => {
 
   const {
     cpu,
+    smartLift,
+    smartLiftState,
     code,
     snapshot,
     lastStep,
@@ -31,10 +34,13 @@ export const App: React.FC = () => {
     instructions,
     variables,
     screenOutput,
+    portEvents,
+    portChangeEvents,
     programRegions,
     consoleLogs,
     validationErrors,
     speedMs,
+    smartLiftSpeed,
     radix,
     setCode,
     run,
@@ -43,24 +49,35 @@ export const App: React.FC = () => {
     stepBackward,
     stop,
     reset,
+    resetFullScenario,
     clearCode,
     validate,
     assemble,
     editMemoryByte,
     clearConsole,
+    sendConsoleInput,
+    clearPortLog,
     setSpeed,
+    setSmartLiftSpeed,
+    setContinuousDeviceMode,
     setRadix,
     loadExample,
+    loadSmartLiftProgram,
   } = useSimulator();
 
-  // Interactive UI states
-  const [layoutMode, setLayoutMode] = useState<'emu8086' | 'studio'>('emu8086');
+  // Interactive UI states — starts on SmartLift 8086 integrated view while preserving Emulador & Extendida
+  const [layoutMode, setLayoutMode] = useState<AppLayoutMode>('smartlift');
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
   const [isReferenceOpen, setIsReferenceOpen] = useState(false);
   const [isComparisonOpen, setIsComparisonOpen] = useState(false);
   const [isVariablesWindowOpen, setIsVariablesWindowOpen] = useState(false);
   const [selectedLine, setSelectedLine] = useState<number | null>(null);
   const [externalMemoryJump, setExternalMemoryJump] = useState<MemoryJumpTarget | null>(null);
+
+  // Synchronize continuous virtual device mode with active layout
+  useEffect(() => {
+    setContinuousDeviceMode(layoutMode === 'smartlift');
+  }, [layoutMode]);
 
   const handleValidateClick = () => {
     validate();
@@ -71,22 +88,74 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
-      {/* Barra superior */}
+    <div className="min-h-screen bg-slate-100 dark:bg-[#060c17] text-slate-900 dark:text-slate-100 flex flex-col font-sans">
+      {/* Barra superior integrada */}
       <Header
         theme={theme}
         layoutMode={layoutMode}
         status={snapshot.status}
         errorMessage={snapshot.errorMessage}
+        smartLiftSpeed={smartLiftSpeed}
         onToggleTheme={toggleTheme}
         onLayoutModeChange={setLayoutMode}
         onOpenExamples={() => setIsExamplesOpen(true)}
         onOpenReference={() => setIsReferenceOpen(true)}
+        onAssemble={assemble}
+        onRun={run}
+        onPause={pause}
+        onStop={stop}
+        onStepForward={stepForward}
+        onStepBackward={stepBackward}
+        onReset={reset}
+        onResetFullScenario={resetFullScenario}
+        onSmartLiftSpeedChange={setSmartLiftSpeed}
+        onLoadSmartLiftProgram={loadSmartLiftProgram}
       />
 
       {/* Área principal responsive */}
       <main className="flex-1">
-        {isDesktop ? (
+        {layoutMode === 'smartlift' ? (
+          <SmartLiftLayout
+            code={code}
+            registers={cpu.registers}
+            flags={cpu.flags}
+            memory={cpu.memory}
+            memoryVersion={snapshot.memoryVersion}
+            screenOutput={screenOutput}
+            status={snapshot.status}
+            waitingForInput={Boolean(snapshot.waitingForInput)}
+            executedLine={snapshot.executedLine}
+            nextLine={snapshot.nextLine}
+            selectedLine={selectedLine}
+            nextInstructionText={snapshot.nextInstructionText}
+            radix={radix}
+            history={history}
+            instructions={instructions}
+            variables={variables}
+            programRegions={programRegions}
+            consoleLogs={consoleLogs}
+            validationErrors={validationErrors}
+            portEvents={portEvents}
+            portChangeEvents={portChangeEvents}
+            lastStep={lastStep}
+            theme={theme}
+            isMobile={!isDesktop}
+            externalMemoryJump={externalMemoryJump}
+            smartLift={smartLift}
+            smartLiftState={smartLiftState}
+            onCodeChange={setCode}
+            onSelectLine={setSelectedLine}
+            onClearCode={clearCode}
+            onEditMemoryByte={editMemoryByte}
+            onLocateInMemory={handleLocateInMemory}
+            onClearConsole={clearConsole}
+            onSendConsoleInput={sendConsoleInput}
+            onClearPortLog={clearPortLog}
+            onRadixChange={setRadix}
+            onOpenExamples={() => setIsExamplesOpen(true)}
+            onOpenComparison={() => setIsComparisonOpen(true)}
+          />
+        ) : isDesktop ? (
           layoutMode === 'emu8086' ? (
             <Emu8086Layout
               code={code}
@@ -226,7 +295,7 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Ventana Flotante Compacta y Redimensionable de Variables (estilo EMU8086) */}
+      {/* Ventana Flotante Compacta y Redimensionable de Variables */}
       <VariablesWindow
         isOpen={isVariablesWindowOpen}
         variables={variables}

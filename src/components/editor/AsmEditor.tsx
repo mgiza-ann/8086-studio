@@ -31,6 +31,9 @@ interface AsmEditorProps {
   validationErrors: ParseError[];
   theme: 'dark' | 'light';
   isMobile: boolean;
+  compact?: boolean;
+  programTitle?: string;
+  exportFileName?: string;
   onCodeChange: (newCode: string) => void;
   onSelectLine?: (line: number) => void;
   onOpenExamples: () => void;
@@ -47,6 +50,9 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
   validationErrors,
   theme,
   isMobile,
+  compact = false,
+  programTitle,
+  exportFileName = 'programa_8086.asm',
   onCodeChange,
   onSelectLine,
   onOpenExamples,
@@ -71,7 +77,7 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
   };
 
   const handleExport = () => {
-    AsmFileService.exportFile(code, 'programa_8086.asm');
+    AsmFileService.exportFile(code, exportFileName);
   };
 
   const insertToken = (token: string) => {
@@ -99,7 +105,7 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
         defaultToken: '',
         ignoreCase: true,
         keywords: [
-          'MOV', 'XCHG', 'LEA', 'ADD', 'ADC', 'SUB', 'SBB', 'MUL', 'IMUL', 'DIV', 'IDIV',
+          'MOV', 'XCHG', 'LEA', 'IN', 'OUT', 'ADD', 'ADC', 'SUB', 'SBB', 'MUL', 'IMUL', 'DIV', 'IDIV',
           'INC', 'DEC', 'NEG', 'AND', 'OR', 'XOR', 'NOT', 'TEST', 'CMP', 'JMP', 'JE', 'JZ',
           'JNE', 'JNZ', 'JC', 'JB', 'JNC', 'JAE', 'JA', 'JBE', 'JG', 'JL', 'JGE', 'JLE', 'LOOP',
           'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ', 'PUSH', 'POP', 'CALL', 'RET', 'SHL', 'SAL',
@@ -140,7 +146,7 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
       monaco.languages.registerCompletionItemProvider('8086asm', {
         provideCompletionItems: () => {
           const suggestions = [
-            ...['MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'INC', 'DEC', 'CMP', 'JMP', 'JE', 'JNE', 'JL', 'JG', 'LOOP', 'PUSH', 'POP', 'CALL', 'RET', 'LEA', 'XCHG', 'HLT'].map(k => ({
+            ...['MOV', 'IN', 'OUT', 'ADD', 'SUB', 'MUL', 'DIV', 'INC', 'DEC', 'CMP', 'TEST', 'AND', 'OR', 'XOR', 'JMP', 'JE', 'JNE', 'JZ', 'JNZ', 'JA', 'JB', 'JL', 'JG', 'LOOP', 'PUSH', 'POP', 'CALL', 'RET', 'INT', 'LEA', 'XCHG', 'HLT'].map(k => ({
               label: k,
               kind: monaco.languages.CompletionItemKind.Keyword,
               insertText: k,
@@ -287,21 +293,21 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col h-full font-sans">
       {/* Editor Toolbar */}
-      <div className="bg-slate-50 dark:bg-slate-950 p-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-            <Code2 className="w-4 h-4" />
+      <div className={`bg-slate-50 dark:bg-[#0c1424] ${compact ? 'px-2.5 py-1.5' : 'p-2.5'} border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-1.5`}>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className={`${compact ? 'p-1' : 'p-1.5'} rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 shrink-0`}>
+            <Code2 className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>Editor Assembly 8086</span>
-              <span className="text-[10px] bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 px-1.5 py-0.2 rounded font-mono">
-                ASM
+          <div className="min-w-0">
+            <h2 className={`${compact ? 'text-xs' : 'text-sm'} font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 truncate`}>
+              <span className="truncate">{programTitle || 'Editor Assembly 8086'}</span>
+              <span className="text-[10px] bg-cyan-100 dark:bg-cyan-950/80 text-cyan-700 dark:text-cyan-300 px-1.5 py-0.2 rounded font-mono shrink-0 border border-cyan-500/20">
+                ASM 8086
               </span>
               {validationErrors.length > 0 && (
-                <span className="flex items-center gap-1 text-[10px] bg-rose-500/15 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 rounded font-semibold">
+                <span className="flex items-center gap-1 text-[10px] bg-rose-500/15 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 rounded font-semibold shrink-0">
                   <AlertCircle className="w-3 h-3" />
-                  {validationErrors.length} error{validationErrors.length !== 1 ? 'es' : ''}
+                  {validationErrors.length}
                 </span>
               )}
             </h2>
@@ -309,37 +315,39 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
         </div>
 
         {/* Single Examples Button + Import + Export + Clear */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            onClick={onOpenExamples}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-black font-semibold text-xs shadow-sm transition-colors"
-            title="Abrir biblioteca de ejemplos educativos"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Ejemplos</span>
-          </button>
+        <div className="flex items-center gap-1 flex-wrap">
+          {!compact && (
+            <button
+              onClick={onOpenExamples}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-black font-semibold text-xs shadow-sm transition-colors"
+              title="Abrir biblioteca de ejemplos educativos"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Ejemplos</span>
+            </button>
+          )}
 
           <button
             onClick={handleImport}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
+            className={`flex items-center gap-1 ${compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'} rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition-colors`}
             title="Cargar archivo .asm local"
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-3 h-3" />
             <span className="hidden sm:inline">Cargar</span>
           </button>
 
           <button
             onClick={handleExport}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
+            className={`flex items-center gap-1 ${compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'} rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition-colors`}
             title="Descargar código como archivo .asm"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3 h-3" />
             <span className="hidden sm:inline">Descargar</span>
           </button>
 
           <button
             onClick={onClear}
-            className="p-1.5 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 transition-colors"
+            className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 transition-colors"
             title="Limpiar editor"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -348,7 +356,7 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
       </div>
 
       {/* Editor Content Area */}
-      <div className="relative flex-1 min-h-[280px] sm:min-h-[340px]">
+      <div className={`relative flex-1 ${compact ? 'min-h-[165px]' : 'min-h-[280px] sm:min-h-[340px]'}`}>
         {isMobile ? (
           <div className="flex flex-col h-full bg-[#090d16] text-slate-100 font-mono text-xs">
             <div className="flex items-center gap-1 p-1.5 bg-slate-900 border-b border-slate-800 overflow-x-auto text-[11px] no-scrollbar">
@@ -433,52 +441,73 @@ export const AsmEditor: React.FC<AsmEditorProps> = ({
       </div>
 
       {/* Live Instruction Highlighting & Step Explanation Bar */}
-      <div className="bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-col gap-1.5 text-xs">
+      <div className={`bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800 ${compact ? 'px-2 py-1 text-[10.5px]' : 'px-3 py-2 text-xs'} flex flex-col gap-1 shrink-0`}>
         {lastStep ? (
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                  Ejecutada (L{lastStep.line}):
-                </span>
-                <code className="font-mono font-bold text-slate-900 dark:text-slate-100 bg-emerald-500/10 px-1.5 py-0.2 rounded">
+          compact ? (
+            <div className="flex items-center justify-between gap-1.5 truncate">
+              <div className="flex items-center gap-1 min-w-0 truncate">
+                <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">L{lastStep.line}:</span>
+                <code className="font-mono font-bold text-slate-900 dark:text-slate-100 truncate">
                   {lastStep.instructionText}
                 </code>
               </div>
-
               {nextLine && nextInstructionText && (
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <Play className="w-3 h-3 text-blue-500 fill-current shrink-0" />
-                  <span className="font-semibold text-blue-600 dark:text-blue-400">
-                    Siguiente (L{nextLine}):
-                  </span>
-                  <code className="font-mono text-slate-700 dark:text-slate-300 bg-blue-500/10 px-1.5 py-0.2 rounded">
+                <div className="flex items-center gap-1 min-w-0 shrink-0">
+                  <Play className="w-2.5 h-2.5 text-blue-500 fill-current shrink-0" />
+                  <span className="font-semibold text-blue-600 dark:text-blue-400">L{nextLine}:</span>
+                  <code className="font-mono text-slate-700 dark:text-slate-300 max-w-[115px] truncate">
                     {nextInstructionText}
                   </code>
                 </div>
               )}
             </div>
-
-            {/* Brief explanation + changed registers inline */}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-              <span>{lastStep.explanation}</span>
-              {lastStep.affectedRegisters.length > 0 && (
-                <div className="flex items-center gap-1 flex-wrap font-mono">
-                  {lastStep.affectedRegisters.map(d => (
-                    <span
-                      key={d.register}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold"
-                    >
-                      {d.register}: <span className="line-through opacity-60">{toHex(d.oldValue, 4)}</span>
-                      <ArrowRight className="w-2.5 h-2.5" />
-                      {toHex(d.newValue, 4)}
-                    </span>
-                  ))}
+          ) : (
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    Ejecutada (L{lastStep.line}):
+                  </span>
+                  <code className="font-mono font-bold text-slate-900 dark:text-slate-100 bg-emerald-500/10 px-1.5 py-0.2 rounded">
+                    {lastStep.instructionText}
+                  </code>
                 </div>
-              )}
+
+                {nextLine && nextInstructionText && (
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <Play className="w-3 h-3 text-blue-500 fill-current shrink-0" />
+                    <span className="font-semibold text-blue-600 dark:text-blue-400">
+                      Siguiente (L{nextLine}):
+                    </span>
+                    <code className="font-mono text-slate-700 dark:text-slate-300 bg-blue-500/10 px-1.5 py-0.2 rounded">
+                      {nextInstructionText}
+                    </code>
+                  </div>
+                )}
+              </div>
+
+              {/* Brief explanation + changed registers inline */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <span>{lastStep.explanation}</span>
+                {lastStep.affectedRegisters.length > 0 && (
+                  <div className="flex items-center gap-1 flex-wrap font-mono">
+                    {lastStep.affectedRegisters.map(d => (
+                      <span
+                        key={d.register}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold"
+                      >
+                        {d.register}: <span className="line-through opacity-60">{toHex(d.oldValue, 4)}</span>
+                        <ArrowRight className="w-2.5 h-2.5" />
+                        {toHex(d.newValue, 4)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-3 font-mono">

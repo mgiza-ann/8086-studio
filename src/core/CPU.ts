@@ -14,6 +14,7 @@ import { Assembler } from './Assembler';
 import { SymbolTable, VariableSymbol } from './SymbolTable';
 import { ALU } from './ALU';
 import { AddressResolver } from './AddressResolver';
+import { IOPortBus, PortIOEvent } from './IOPortBus';
 import { toHex } from '../utils/Formatters';
 
 export interface ProgramMemoryRegions {
@@ -27,6 +28,7 @@ export class CPU {
   public registers: Registers;
   public flags: Flags;
   public memory: Memory;
+  public ioBus: IOPortBus;
 
   private instructions: Instruction[] = [];
   private symbolTable: SymbolTable = new SymbolTable();
@@ -41,15 +43,52 @@ export class CPU {
   private status: ExecutionStatus = 'idle';
   private errorMessage?: string;
   private history: HistoryStep[] = [];
+  private maxHistorySize: number = 400;
   private stepCount: number = 0;
   private callDepth: number = 0;
   private screenOutput: string = '';
   private screenHistory: string[] = [];
+  private inputQueue: number[] = [];
+  private waitingForInput: boolean = false;
+  private captureDeviceSnapshots: boolean = true;
 
-  constructor() {
+  constructor(ioBus?: IOPortBus) {
     this.registers = new Registers();
     this.flags = new Flags();
     this.memory = new Memory();
+    this.ioBus = ioBus || new IOPortBus();
+  }
+
+  public setCaptureDeviceSnapshots(enabled: boolean): void {
+    this.captureDeviceSnapshots = enabled;
+  }
+
+  public enqueueInputChar(charOrCode: string | number): void {
+    const code = typeof charOrCode === 'number' ? (charOrCode & 0xFF) : (charOrCode.charCodeAt(0) & 0xFF);
+    this.inputQueue.push(code);
+    this.waitingForInput = false;
+  }
+
+  public enqueueInputString(text: string): void {
+    for (let i = 0; i < text.length; i++) {
+      this.inputQueue.push(text.charCodeAt(i) & 0xFF);
+    }
+    if (text.length > 0) {
+      this.waitingForInput = false;
+    }
+  }
+
+  public hasPendingInput(): boolean {
+    return this.inputQueue.length > 0;
+  }
+
+  public isWaitingForInput(): boolean {
+    return this.waitingForInput;
+  }
+
+  public clearInputQueue(): void {
+    this.inputQueue = [];
+    this.waitingForInput = false;
   }
 
   private formatOpName(op: Operand): string {
@@ -222,6 +261,8 @@ export class CPU {
     this.callDepth = 0;
     this.screenOutput = '';
     this.screenHistory = [];
+    this.inputQueue = [];
+    this.waitingForInput = false;
   }
 
   public resetRegistersOnly(): void {
@@ -240,6 +281,8 @@ export class CPU {
     this.callDepth = 0;
     this.screenOutput = '';
     this.screenHistory = [];
+    this.inputQueue = [];
+    this.waitingForInput = false;
     this.memory.clearRecentlyModified();
   }
 
@@ -365,6 +408,8 @@ export class CPU {
     const initialRegSnapshot = this.registers.getRawValues();
     const initialFlagsSnapshot = this.flags.getState();
     const prevScreenOutput = this.screenOutput;
+    const prevInputQueue = [...this.inputQueue];
+    const prevIoBusSnapshot = this.captureDeviceSnapshots ? this.ioBus.getSnapshot() : undefined;
     const memoryChanges: MemoryChange[] = [];
 
     this.registers.snapshotPrevious();
@@ -373,6 +418,8 @@ export class CPU {
     let explanation = '';
     let jumpTargetIndex: number | null = null;
     let nextIP = (inst.byteOffset + inst.byteLength) & 0xFFFF;
+    let portEvent: PortIOEvent | undefined;
+    let blockedForInput = false;
 
     try {
       const op = inst.opcode.toUpperCase();
@@ -421,7 +468,7 @@ export class CPU {
           const srcVal = this.evaluateOperand(ops[1], bits);
           const res = ALU.add(destVal, srcVal, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Suma ${toHex(destVal, bits === 8 ? 2 : 4)} + ${toHex(srcVal, bits === 8 ? 2 : 4)} = ${toHex(res.value, bits === 8 ? 2 : 4)} en ${ops[0].value}`;
+          explanation = `Suma ${toHex(destVal, bits === 8 ? 2 : 4)} + ${toHex(srcVal, bits === 8 ? 2 : 4)} = ${toHex(res.value, bits === 8 ? 2 : 4)} en ${this.formatOpName(ops[0])}`;
           break;
         }
 
@@ -443,7 +490,7 @@ export class CPU {
           const srcVal = this.evaluateOperand(ops[1], bits);
           const res = ALU.sub(destVal, srcVal, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Resta ${toHex(destVal, bits === 8 ? 2 : 4)} - ${toHex(srcVal, bits === 8 ? 2 : 4)} = ${toHex(res.value, bits === 8 ? 2 : 4)} en ${ops[0].value}`;
+          explanation = `Resta ${toHex(destVal, bits === 8 ? 2 : 4)} - ${toHex(srcVal, bits === 8 ? 2 : 4)} = ${toHex(res.value, bits === 8 ? 2 : 4)} en ${this.formatOpName(ops[0])}`;
           break;
         }
 
@@ -464,7 +511,7 @@ export class CPU {
           const val = this.evaluateOperand(ops[0], bits);
           const res = ALU.inc(val, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Incrementa ${ops[0].value} de ${toHex(val, bits === 8 ? 2 : 4)} a ${toHex(res.value, bits === 8 ? 2 : 4)} (CF inalterado)`;
+          explanation = `Incrementa ${this.formatOpName(ops[0])} de ${toHex(val, bits === 8 ? 2 : 4)} a ${toHex(res.value, bits === 8 ? 2 : 4)} (CF inalterado)`;
           break;
         }
 
@@ -474,7 +521,7 @@ export class CPU {
           const val = this.evaluateOperand(ops[0], bits);
           const res = ALU.dec(val, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Decrementa ${ops[0].value} de ${toHex(val, bits === 8 ? 2 : 4)} a ${toHex(res.value, bits === 8 ? 2 : 4)} (CF inalterado)`;
+          explanation = `Decrementa ${this.formatOpName(ops[0])} de ${toHex(val, bits === 8 ? 2 : 4)} a ${toHex(res.value, bits === 8 ? 2 : 4)} (CF inalterado)`;
           break;
         }
 
@@ -484,7 +531,7 @@ export class CPU {
           const val = this.evaluateOperand(ops[0], bits);
           const res = ALU.neg(val, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Calcula el complemento a dos (-${ops[0].value}) = ${toHex(res.value, bits === 8 ? 2 : 4)}`;
+          explanation = `Calcula el complemento a dos (-${this.formatOpName(ops[0])}) = ${toHex(res.value, bits === 8 ? 2 : 4)}`;
           break;
         }
 
@@ -580,7 +627,7 @@ export class CPU {
           const srcVal = this.evaluateOperand(ops[1], bits);
           const res = ALU.and(destVal, srcVal, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Operación lógica AND bit a bit entre ${ops[0].value} y ${toHex(srcVal, bits === 8 ? 2 : 4)}`;
+          explanation = `Operación lógica AND bit a bit entre ${this.formatOpName(ops[0])} y ${toHex(srcVal, bits === 8 ? 2 : 4)}`;
           break;
         }
 
@@ -591,7 +638,7 @@ export class CPU {
           const srcVal = this.evaluateOperand(ops[1], bits);
           const res = ALU.or(destVal, srcVal, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Operación lógica OR bit a bit entre ${ops[0].value} y ${toHex(srcVal, bits === 8 ? 2 : 4)}`;
+          explanation = `Operación lógica OR bit a bit entre ${this.formatOpName(ops[0])} y ${toHex(srcVal, bits === 8 ? 2 : 4)}`;
           break;
         }
 
@@ -602,7 +649,7 @@ export class CPU {
           const srcVal = this.evaluateOperand(ops[1], bits);
           const res = ALU.xor(destVal, srcVal, bits, this.flags);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Operación lógica XOR (OR exclusivo) entre ${ops[0].value} y ${toHex(srcVal, bits === 8 ? 2 : 4)}`;
+          explanation = `Operación lógica XOR (OR exclusivo) entre ${this.formatOpName(ops[0])} y ${toHex(srcVal, bits === 8 ? 2 : 4)}`;
           break;
         }
 
@@ -612,7 +659,7 @@ export class CPU {
           const val = this.evaluateOperand(ops[0], bits);
           const res = ALU.not(val, bits);
           this.writeDestination(ops[0], res.value, bits, memoryChanges);
-          explanation = `Invierte los bits de ${ops[0].value} (NOT lógico, banderas sin cambios)`;
+          explanation = `Invierte los bits de ${this.formatOpName(ops[0])} (NOT lógico, banderas sin cambios)`;
           break;
         }
 
@@ -622,7 +669,7 @@ export class CPU {
           const destVal = this.evaluateOperand(ops[0], bits);
           const srcVal = this.evaluateOperand(ops[1], bits);
           ALU.test(destVal, srcVal, bits, this.flags);
-          explanation = `Comprueba bits con AND lógico entre ${ops[0].value} y ${toHex(srcVal, bits === 8 ? 2 : 4)} actualizando FLAGS`;
+          explanation = `Comprueba bits con AND lógico entre ${this.formatOpName(ops[0])} y ${toHex(srcVal, bits === 8 ? 2 : 4)} actualizando FLAGS`;
           break;
         }
 
@@ -633,7 +680,7 @@ export class CPU {
           const destVal = this.evaluateOperand(ops[0], bits);
           const srcVal = this.evaluateOperand(ops[1], bits);
           ALU.cmp(destVal, srcVal, bits, this.flags);
-          explanation = `Compara ${ops[0].value} (${toHex(destVal, bits === 8 ? 2 : 4)}) con ${toHex(srcVal, bits === 8 ? 2 : 4)} actualizando FLAGS`;
+          explanation = `Compara ${this.formatOpName(ops[0])} (${toHex(destVal, bits === 8 ? 2 : 4)}) con ${toHex(srcVal, bits === 8 ? 2 : 4)} actualizando FLAGS`;
           break;
         }
 
@@ -729,7 +776,7 @@ export class CPU {
           if (ops.length !== 1) throw new Error('POP requiere 1 operando destino');
           const val = this.pop();
           this.writeDestination(ops[0], val, 16, memoryChanges);
-          explanation = `Desapila ${toHex(val, 4)} de la pila hacia ${ops[0].value}`;
+          explanation = `Desapila ${toHex(val, 4)} de la pila hacia ${this.formatOpName(ops[0])}`;
           break;
         }
 
@@ -969,6 +1016,53 @@ export class CPU {
           break;
         }
 
+        // --- PORT I/O (Intel 8086: does NOT modify FLAGS) ---
+        case 'IN': {
+          if (ops.length !== 2) throw new Error('IN requiere 2 operandos (AL/AX, puerto/DX)');
+          const dstReg = ops[0].value as RegisterName;
+          if (dstReg !== 'AL' && dstReg !== 'AX') {
+            throw new Error(`El destino de IN debe ser AL o AX, no ${dstReg}`);
+          }
+          const is16 = dstReg === 'AX';
+          let port: number;
+          if (ops[1].type === 'register' && ops[1].value === 'DX') {
+            port = this.registers.get('DX') & 0xFFFF;
+          } else if (ops[1].type === 'immediate') {
+            port = Number(ops[1].value) & 0xFF;
+          } else {
+            throw new Error('El segundo operando de IN debe ser un puerto inmediato (00h..FFh) o DX');
+          }
+          const meta = { stepNumber: this.stepCount + 1, instructionText: inst.rawText };
+          const res = is16 ? this.ioBus.read16(port, meta) : this.ioBus.read8(port, meta);
+          this.registers.set(dstReg, res.value);
+          portEvent = res.event;
+          explanation = `IN ${dstReg}, ${toHex(port, 2)} → ${toHex(res.value, is16 ? 4 : 2)} (${res.event.description})`;
+          break;
+        }
+
+        case 'OUT': {
+          if (ops.length !== 2) throw new Error('OUT requiere 2 operandos (puerto/DX, AL/AX)');
+          const srcReg = ops[1].value as RegisterName;
+          if (srcReg !== 'AL' && srcReg !== 'AX') {
+            throw new Error(`El origen de OUT debe ser AL o AX, no ${srcReg}`);
+          }
+          const is16 = srcReg === 'AX';
+          let port: number;
+          if (ops[0].type === 'register' && ops[0].value === 'DX') {
+            port = this.registers.get('DX') & 0xFFFF;
+          } else if (ops[0].type === 'immediate') {
+            port = Number(ops[0].value) & 0xFF;
+          } else {
+            throw new Error('El primer operando de OUT debe ser un puerto inmediato (00h..FFh) o DX');
+          }
+          const val = this.registers.get(srcReg);
+          const meta = { stepNumber: this.stepCount + 1, instructionText: inst.rawText };
+          const ev = is16 ? this.ioBus.write16(port, val, meta) : this.ioBus.write8(port, val, meta);
+          portEvent = ev;
+          explanation = `OUT ${toHex(port, 2)}, ${srcReg} (${toHex(val, is16 ? 4 : 2)}) → ${ev.description}`;
+          break;
+        }
+
         // --- CONTROL ---
         case 'NOP': {
           explanation = 'Sin operación (NOP)';
@@ -989,10 +1083,46 @@ export class CPU {
             explanation = 'Interrupción DOS INT 20H: finaliza programa .COM';
           } else if (vector === 0x21) {
             const ah = this.registers.get('AH');
-            if (ah === 0x02) {
-              const ch = String.fromCharCode(this.registers.get('DL'));
-              this.screenOutput += ch;
-              explanation = `INT 21H (AH=02H): imprime carácter '${ch}' en la pantalla (screen)`;
+            if (ah === 0x01) {
+              // Blocking ASCII character input with echo
+              if (this.inputQueue.length === 0) {
+                this.waitingForInput = true;
+                blockedForInput = true;
+                explanation = 'INT 21H (AH=01H): esperando carácter ASCII desde la Consola ASCII...';
+              } else {
+                const code = this.inputQueue.shift()! & 0xFF;
+                this.waitingForInput = false;
+                this.registers.set('AL', code);
+                const ch = code === 13 ? '\n' : String.fromCharCode(code);
+                this.screenOutput = (this.screenOutput + ch).slice(-8000);
+                explanation = `INT 21H (AH=01H): lee carácter ASCII '${code >= 32 && code <= 126 ? ch : toHex(code, 2)}' en AL=${toHex(code, 2)} con eco`;
+              }
+            } else if (ah === 0x02) {
+              const dl = this.registers.get('DL') & 0xFF;
+              const ch = dl === 13 ? '' : String.fromCharCode(dl);
+              this.screenOutput = (this.screenOutput + ch).slice(-8000);
+              this.registers.set('AL', dl);
+              explanation = `INT 21H (AH=02H): imprime carácter '${dl >= 32 && dl <= 126 ? ch : toHex(dl, 2)}' en la consola ASCII`;
+            } else if (ah === 0x06) {
+              // Direct console I/O (non-blocking when DL = 0FFH)
+              const dl = this.registers.get('DL') & 0xFF;
+              if (dl === 0xFF) {
+                if (this.inputQueue.length > 0) {
+                  const code = this.inputQueue.shift()! & 0xFF;
+                  this.registers.set('AL', code);
+                  this.flags.set('ZF', false);
+                  explanation = `INT 21H (AH=06H no bloqueante): carácter disponible '${code >= 32 && code <= 126 ? String.fromCharCode(code) : toHex(code, 2)}' → AL=${toHex(code, 2)}, ZF=0`;
+                } else {
+                  this.registers.set('AL', 0);
+                  this.flags.set('ZF', true);
+                  explanation = 'INT 21H (AH=06H no bloqueante): sin tecla pendiente (ZF=1)';
+                }
+              } else {
+                const ch = dl === 13 ? '' : String.fromCharCode(dl);
+                this.screenOutput = (this.screenOutput + ch).slice(-8000);
+                this.registers.set('AL', dl);
+                explanation = `INT 21H (AH=06H): imprime carácter directo '${dl >= 32 && dl <= 126 ? ch : toHex(dl, 2)}'`;
+              }
             } else if (ah === 0x09) {
               const ds = this.registers.get('DS');
               let dx = this.registers.get('DX');
@@ -1000,23 +1130,57 @@ export class CPU {
               for (let guard = 0; guard < 512; guard++) {
                 const byte = this.memory.readByteSeg(ds, dx);
                 if (byte === 0x24 || byte === 0x00) break; // '$' or NUL terminator
-                printed += String.fromCharCode(byte);
+                if (byte !== 13) printed += String.fromCharCode(byte);
                 dx = (dx + 1) & 0xFFFF;
               }
-              this.screenOutput += printed;
-              explanation = `INT 21H (AH=09H): imprime cadena "${printed}" desde DS:DX en la pantalla`;
+              this.screenOutput = (this.screenOutput + printed).slice(-8000);
+              explanation = `INT 21H (AH=09H): imprime cadena "${printed.replace(/\n/g, '\\n')}" desde DS:DX en la consola`;
+            } else if (ah === 0x0B) {
+              // Non-blocking stdin status check
+              const ready = this.inputQueue.length > 0 ? 0xFF : 0x00;
+              this.registers.set('AL', ready);
+              explanation = `INT 21H (AH=0BH): estado del teclado = ${ready === 0xFF ? 'FFh (tecla lista)' : '00h (vacío)'}`;
             } else if (ah === 0x4C) {
               this.status = 'halted';
               explanation = `INT 21H (AH=4CH): termina ejecución con código de salida ${toHex(this.registers.get('AL'), 2)}`;
             } else {
               explanation = `INT 21H (función AH=${toHex(ah, 2)} simulada sin salida adicional)`;
             }
+          } else if (vector === 0x16) {
+            // BIOS Keyboard services (AH=00h blocking read, AH=01h non-blocking check)
+            const ah = this.registers.get('AH');
+            if (ah === 0x00) {
+              if (this.inputQueue.length === 0) {
+                this.waitingForInput = true;
+                blockedForInput = true;
+                explanation = 'INT 16H (AH=00H BIOS): esperando tecla desde la Consola ASCII...';
+              } else {
+                const code = this.inputQueue.shift()! & 0xFF;
+                this.waitingForInput = false;
+                this.registers.set('AL', code);
+                this.registers.set('AH', 0x00);
+                explanation = `INT 16H (AH=00H BIOS): tecla leída AL=${toHex(code, 2)}`;
+              }
+            } else if (ah === 0x01) {
+              if (this.inputQueue.length > 0) {
+                const code = this.inputQueue[0] & 0xFF;
+                this.registers.set('AL', code);
+                this.flags.set('ZF', false);
+                explanation = `INT 16H (AH=01H BIOS no bloqueante): tecla en búfer AL=${toHex(code, 2)}, ZF=0`;
+              } else {
+                this.flags.set('ZF', true);
+                explanation = 'INT 16H (AH=01H BIOS no bloqueante): búfer vacío (ZF=1)';
+              }
+            } else {
+              explanation = `INT 16H (servicio de teclado BIOS AH=${toHex(ah, 2)})`;
+            }
           } else if (vector === 0x10) {
             const ah = this.registers.get('AH');
             if (ah === 0x0E) {
-              const ch = String.fromCharCode(this.registers.get('AL'));
-              this.screenOutput += ch;
-              explanation = `INT 10H (AH=0EH BIOS teletype): imprime carácter '${ch}' en pantalla`;
+              const al = this.registers.get('AL') & 0xFF;
+              const ch = al === 13 ? '' : String.fromCharCode(al);
+              this.screenOutput = (this.screenOutput + ch).slice(-8000);
+              explanation = `INT 10H (AH=0EH BIOS teletype): imprime carácter '${al >= 32 && al <= 126 ? ch : toHex(al, 2)}' en pantalla`;
             } else {
               explanation = `INT 10H (servicio de video BIOS AH=${toHex(ah, 2)})`;
             }
@@ -1064,6 +1228,11 @@ export class CPU {
 
         default:
           throw new Error(`Instrucción 8086 no soportada o desconocida: ${op}`);
+      }
+
+      if (blockedForInput) {
+        // Keep IP on INT 21h/16h so it completes cleanly once a key arrives in inputQueue
+        return null;
       }
 
       // Compute register deltas
@@ -1117,16 +1286,23 @@ export class CPU {
         affectedRegisters,
         affectedFlags,
         memoryChanges,
+        portEvent,
         snapshot: {
           registers: initialRegSnapshot,
           flags: initialFlagsSnapshot,
           memoryDiff: memoryChanges.map(m => ({ address: m.address, oldValue: m.oldValue, newValue: m.newValue })),
           ip: inst.byteOffset,
+          inputQueue: prevInputQueue,
+          ioBusSnapshot: prevIoBusSnapshot,
         },
       };
 
       this.history.push(stepRecord);
       this.screenHistory.push(prevScreenOutput);
+      if (this.history.length > this.maxHistorySize) {
+        this.history.shift();
+        this.screenHistory.shift();
+      }
       return stepRecord;
     } catch (err: unknown) {
       this.status = 'error';
@@ -1137,13 +1313,21 @@ export class CPU {
   }
 
   /**
-   * Step Backward (Undo): Reverts exactly one step
+   * Step Backward (Undo): Reverts exactly one step (including I/O port bus & virtual device state)
    */
   public stepBackward(): boolean {
     if (this.history.length === 0) return false;
 
     const lastStep = this.history.pop()!;
     this.screenOutput = this.screenHistory.pop() ?? '';
+    this.waitingForInput = false;
+    if (lastStep.snapshot.inputQueue) {
+      this.inputQueue = [...lastStep.snapshot.inputQueue];
+    }
+    if (lastStep.snapshot.ioBusSnapshot) {
+      this.ioBus.restoreSnapshot(lastStep.snapshot.ioBusSnapshot);
+    }
+
     this.stepCount = Math.max(0, this.stepCount - 1);
     this.callDepth = this.history.reduce((depth, s) => {
       if (s.opcode === 'CALL') return depth + 1;
@@ -1196,6 +1380,7 @@ export class CPU {
       executedInstructionText: lastExecuted ? lastExecuted.instructionText : undefined,
       nextInstructionText: curInst && this.status !== 'halted' ? curInst.rawText : undefined,
       status: this.status,
+      waitingForInput: this.waitingForInput,
       stepCount: this.stepCount,
       errorMessage: this.errorMessage,
       memoryVersion: this.memory.getVersion(),

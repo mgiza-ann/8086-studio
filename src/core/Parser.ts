@@ -278,6 +278,88 @@ export class Parser {
       return true;
     }
 
+    if (opcode === 'IN') {
+      if (operands.length !== 2) {
+        errors.push({ line: lineNumber, message: 'La instrucción IN requiere exactamente 2 operandos (AL/AX, puerto/DX).' });
+        return false;
+      }
+      const [dst, src] = operands;
+      if (dst.type !== 'register' || (dst.value !== 'AL' && dst.value !== 'AX')) {
+        errors.push({
+          line: lineNumber,
+          message: `El destino de IN debe ser el registro AL (8 bits) o AX (16 bits); se recibió "${dst.value}".`,
+        });
+        return false;
+      }
+      if (src.type === 'register') {
+        if (src.value !== 'DX') {
+          errors.push({
+            line: lineNumber,
+            message: `El puerto indirecto en IN solo puede especificarse con el registro DX; se recibió "${src.value}".`,
+          });
+          return false;
+        }
+        return true;
+      }
+      if (src.type === 'immediate') {
+        const portVal = Number(src.value);
+        if (!Number.isInteger(portVal) || portVal < 0 || portVal > 0xFF) {
+          errors.push({
+            line: lineNumber,
+            message: `El puerto inmediato de IN debe estar entre 00h y FFh (0..255); para puertos > FFh use DX.`,
+          });
+          return false;
+        }
+        return true;
+      }
+      errors.push({
+        line: lineNumber,
+        message: 'El segundo operando de IN debe ser un puerto inmediato (00h..FFh) o el registro DX.',
+      });
+      return false;
+    }
+
+    if (opcode === 'OUT') {
+      if (operands.length !== 2) {
+        errors.push({ line: lineNumber, message: 'La instrucción OUT requiere exactamente 2 operandos (puerto/DX, AL/AX).' });
+        return false;
+      }
+      const [dst, src] = operands;
+      if (src.type !== 'register' || (src.value !== 'AL' && src.value !== 'AX')) {
+        errors.push({
+          line: lineNumber,
+          message: `El origen de OUT debe ser el registro AL (8 bits) o AX (16 bits); se recibió "${src.value}".`,
+        });
+        return false;
+      }
+      if (dst.type === 'register') {
+        if (dst.value !== 'DX') {
+          errors.push({
+            line: lineNumber,
+            message: `El puerto indirecto en OUT solo puede especificarse con el registro DX; se recibió "${dst.value}".`,
+          });
+          return false;
+        }
+        return true;
+      }
+      if (dst.type === 'immediate') {
+        const portVal = Number(dst.value);
+        if (!Number.isInteger(portVal) || portVal < 0 || portVal > 0xFF) {
+          errors.push({
+            line: lineNumber,
+            message: `El puerto inmediato de OUT debe estar entre 00h y FFh (0..255); para puertos > FFh use DX.`,
+          });
+          return false;
+        }
+        return true;
+      }
+      errors.push({
+        line: lineNumber,
+        message: 'El primer operando de OUT debe ser un puerto inmediato (00h..FFh) o el registro DX.',
+      });
+      return false;
+    }
+
     if (TWO_OP_INSTRUCTIONS.has(opcode)) {
       if (operands.length !== 2) {
         errors.push({ line: lineNumber, message: `La instrucción ${opcode} requiere exactamente 2 operandos (destino, origen).` });
@@ -512,8 +594,8 @@ export class Parser {
         }
       }
 
-      // Infer immediate size from destination operand
-      if (operands.length === 2) {
+      // Infer immediate size from destination operand (skip for IN/OUT where imm8 is always an 8-bit port)
+      if (operands.length === 2 && opcode !== 'IN' && opcode !== 'OUT') {
         if (operands[0].type === 'register' && operands[1].type === 'immediate') {
           operands[1].size = operands[0].size;
         } else if (operands[0].type === 'memory' && operands[0].size && operands[1].type === 'immediate') {
@@ -523,8 +605,13 @@ export class Parser {
 
       Parser.validateInstructionSyntax(opcode, operands, lineNumber, errors);
 
-      // Pass 1 machine code encoding (exact byte length for layout)
-      const pass1Encoded = MachineCodeEncoder.encode(opcode, operands, currentByteOffset);
+      // Pass 1 machine code encoding (exact byte length for layout; pass known offsets for short backward JMPs)
+      const pass1Encoded = MachineCodeEncoder.encode(
+        opcode,
+        operands,
+        currentByteOffset,
+        symbolTable.getOffsetMap()
+      );
       const byteLength = pass1Encoded.bytes.length;
 
       instructions.push({
@@ -592,9 +679,11 @@ export class Parser {
         inst.opcode,
         inst.operands,
         inst.byteOffset,
-        labelByteOffsets
+        labelByteOffsets,
+        inst.byteLength
       );
       inst.machineCode = finalEncoded.bytes;
+      inst.byteLength = finalEncoded.bytes.length;
       inst.machineCodeHex = finalEncoded.hex;
       inst.machineCodeBin = finalEncoded.bin;
     }

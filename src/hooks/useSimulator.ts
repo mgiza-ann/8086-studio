@@ -1,17 +1,19 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Hook: Simulator State & Controller bridge for React
+ * Hook: Unified Simulator State & Controller bridge for React (CPU + IOPortBus + SmartLiftDevice)
  */
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { SimulatorController, ConsoleLogEntry } from '../controllers/SimulatorController';
+import { SimulatorController, ConsoleLogEntry, SmartLiftSpeedPreset } from '../controllers/SimulatorController';
 import { CPUStateSnapshot } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
+import { PortIOEvent } from '../core/IOPortBus';
+import { SmartLiftState } from '../devices/SmartLiftDevice';
 import { ParseError } from '../core/Parser';
 import { Instruction } from '../models/Instruction';
 import { VariableSymbol } from '../core/SymbolTable';
 import { ProgramMemoryRegions } from '../core/CPU';
-import { EXAMPLE_PROGRAMS } from '../services/ExamplePrograms';
+import { EXAMPLE_PROGRAMS, SMARTLIFT_ASM_CODE } from '../services/ExamplePrograms';
 import { LocalStorageDAO } from '../dao/LocalStorageDAO';
 
 export function useSimulator() {
@@ -23,7 +25,7 @@ export function useSimulator() {
 
   const [code, setCode] = useState<string>(() => {
     const saved = LocalStorageDAO.getCurrentCode();
-    return saved || EXAMPLE_PROGRAMS[0].code;
+    return saved || SMARTLIFT_ASM_CODE;
   });
 
   const [snapshot, setSnapshot] = useState<CPUStateSnapshot>(() => controller.getCPU().getSnapshot());
@@ -33,6 +35,10 @@ export function useSimulator() {
   const [instructions, setInstructions] = useState<Instruction[]>([]);
   const [variables, setVariables] = useState<VariableSymbol[]>([]);
   const [screenOutput, setScreenOutput] = useState<string>('');
+  const [portEvents, setPortEvents] = useState<PortIOEvent[]>([]);
+  const [portChangeEvents, setPortChangeEvents] = useState<PortIOEvent[]>([]);
+  const [smartLiftState, setSmartLiftState] = useState<SmartLiftState>(() => controller.getSmartLiftState());
+  const [smartLiftSpeed, setSmartLiftSpeedState] = useState<SmartLiftSpeedPreset>(() => controller.getSmartLiftSpeed());
   const [programRegions, setProgramRegions] = useState<ProgramMemoryRegions>(() =>
     controller.getCPU().getProgramRegions()
   );
@@ -46,7 +52,7 @@ export function useSimulator() {
     return prefs.radixMode || 'HEX';
   });
 
-  // Subscribe controller changes to state
+  // Subscribe controller changes to React state
   useEffect(() => {
     const unsubscribe = controller.subscribe((snap, step) => {
       setSnapshot(snap);
@@ -56,9 +62,19 @@ export function useSimulator() {
       setInstructions(controller.getCPU().getInstructions());
       setVariables(controller.getCPU().getVariables());
       setScreenOutput(controller.getCPU().getScreenOutput());
+      setPortEvents(controller.getPortEvents(false));
+      setPortChangeEvents(controller.getPortEvents(true));
       setProgramRegions(controller.getCPU().getProgramRegions());
     });
     return unsubscribe;
+  }, [controller]);
+
+  // Subscribe directly to SmartLiftDevice so UI button presses / fault toggles reflect immediately
+  useEffect(() => {
+    const unsubLift = controller.getSmartLift().subscribe(st => {
+      setSmartLiftState(st);
+    });
+    return unsubLift;
   }, [controller]);
 
   // Initial code load
@@ -79,31 +95,34 @@ export function useSimulator() {
   const handleStepBackward = () => controller.stepBackward();
   const handleStop = () => controller.stop();
   const handleReset = () => controller.reset();
+  const handleResetFullScenario = () => controller.resetFullScenario();
   const handleClearCode = () => {
     handleCodeChange('');
     controller.reset();
   };
 
-  const handleValidate = () => {
-    return controller.validateCode(code);
-  };
-
-  const handleAssemble = () => {
-    return controller.assembleCode(code);
-  };
-
+  const handleValidate = () => controller.validateCode(code);
+  const handleAssemble = () => controller.assembleCode(code);
   const handleEditMemoryByte = (physicalAddress: number, value: number) => {
     controller.editMemoryByte(physicalAddress, value);
   };
-
-  const handleClearConsole = () => {
-    controller.clearConsole();
-  };
+  const handleClearConsole = () => controller.clearConsole();
+  const handleSendConsoleInput = (text: string) => controller.sendConsoleInput(text);
+  const handleClearPortLog = () => controller.clearPortLog();
 
   const handleSpeedChange = (newSpeed: number) => {
     setSpeedMs(newSpeed);
     controller.setExecutionSpeed(newSpeed);
     LocalStorageDAO.savePreferences({ executionSpeedMs: newSpeed });
+  };
+
+  const handleSmartLiftSpeedChange = (preset: SmartLiftSpeedPreset) => {
+    setSmartLiftSpeedState(preset);
+    controller.setSmartLiftSpeed(preset);
+  };
+
+  const handleSetContinuousDeviceMode = (enabled: boolean) => {
+    controller.setContinuousDeviceMode(enabled);
   };
 
   const handleRadixChange = (newRadix: 'HEX' | 'DEC' | 'BIN') => {
@@ -120,12 +139,21 @@ export function useSimulator() {
     }
   };
 
+  const handleLoadSmartLiftProgram = () => {
+    setCode(SMARTLIFT_ASM_CODE);
+    LocalStorageDAO.saveCurrentCode(SMARTLIFT_ASM_CODE);
+    controller.loadCode(SMARTLIFT_ASM_CODE, false);
+  };
+
   const cpu = controller.getCPU();
+  const smartLift = controller.getSmartLift();
   const history = useMemo(() => cpu.getHistory(), [snapshot.stepCount, snapshot.memoryVersion]);
 
   return {
     controller,
     cpu,
+    smartLift,
+    smartLiftState,
     code,
     snapshot,
     lastStep,
@@ -133,10 +161,13 @@ export function useSimulator() {
     instructions,
     variables,
     screenOutput,
+    portEvents,
+    portChangeEvents,
     programRegions,
     consoleLogs,
     validationErrors,
     speedMs,
+    smartLiftSpeed,
     radix,
     setCode: handleCodeChange,
     run: handleRun,
@@ -145,13 +176,19 @@ export function useSimulator() {
     stepBackward: handleStepBackward,
     stop: handleStop,
     reset: handleReset,
+    resetFullScenario: handleResetFullScenario,
     clearCode: handleClearCode,
     validate: handleValidate,
     assemble: handleAssemble,
     editMemoryByte: handleEditMemoryByte,
     clearConsole: handleClearConsole,
+    sendConsoleInput: handleSendConsoleInput,
+    clearPortLog: handleClearPortLog,
     setSpeed: handleSpeedChange,
+    setSmartLiftSpeed: handleSmartLiftSpeedChange,
+    setContinuousDeviceMode: handleSetContinuousDeviceMode,
     setRadix: handleRadixChange,
     loadExample: handleLoadExample,
+    loadSmartLiftProgram: handleLoadSmartLiftProgram,
   };
 }

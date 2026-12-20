@@ -24,7 +24,19 @@ export class Lexer {
       let cleanedText = rawText.trim();
       let comment: string | undefined;
 
-      const commentIdx = cleanedText.indexOf(';');
+      let inSingle = false;
+      let inDouble = false;
+      let commentIdx = -1;
+      for (let c = 0; c < cleanedText.length; c++) {
+        const ch = cleanedText[c];
+        if (ch === "'" && !inDouble) inSingle = !inSingle;
+        else if (ch === '"' && !inSingle) inDouble = !inDouble;
+        else if (ch === ';' && !inSingle && !inDouble) {
+          commentIdx = c;
+          break;
+        }
+      }
+
       if (commentIdx !== -1) {
         comment = cleanedText.slice(commentIdx + 1).trim();
         cleanedText = cleanedText.slice(0, commentIdx).trim();

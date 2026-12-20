@@ -24,6 +24,7 @@ export interface CPUStateSnapshot {
   executedInstructionText?: string;
   nextInstructionText?: string;
   status: ExecutionStatus;
+  waitingForInput?: boolean;
   stepCount: number;
   errorMessage?: string;
   memoryVersion: number;

@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-black;
+    @apply bg-slate-100 dark:bg-[#060c17] text-slate-900 dark:text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-black;
     overflow-x: hidden;
   }
 }

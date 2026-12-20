@@ -202,7 +202,8 @@ export class MachineCodeEncoder {
     opcode: string,
     operands: Operand[],
     currentOffset: number = 0,
-    labelOffsets?: Map<string, number>
+    labelOffsets?: Map<string, number>,
+    preferredLength?: number
   ): EncodedMachineCode {
     const op = opcode.toUpperCase();
     const bytes: number[] = [];
@@ -409,13 +410,13 @@ export class MachineCodeEncoder {
       bytes.push(JCC_OPCODE[op], rel & 0xFF);
     }
 
-    // 12. JMP (short 2-byte if within -128..127, near 3-byte otherwise)
+    // 12. JMP (short 2-byte if within -128..127 and not reserved as 3-byte near, near 3-byte otherwise)
     else if (op === 'JMP' && operands.length === 1) {
       const targetName = String(operands[0].value).toUpperCase();
       const targetOffset = labelOffsets?.get(targetName);
       if (targetOffset !== undefined) {
         const rel8 = targetOffset - (currentOffset + 2);
-        if (rel8 >= -128 && rel8 <= 127) {
+        if (rel8 >= -128 && rel8 <= 127 && preferredLength !== 3) {
           bytes.push(0xEB, rel8 & 0xFF);
         } else {
           const rel16 = targetOffset - (currentOffset + 3);
@@ -423,8 +424,8 @@ export class MachineCodeEncoder {
           MachineCodeEncoder.pushImm16(bytes, rel16);
         }
       } else {
-        // Default 2-byte short jump estimate on pass 1
-        bytes.push(0xEB, 0x00);
+        // Reserve 3-byte near jump on pass 1 for forward targets so offsets remain exact in pass 2
+        bytes.push(0xE9, 0x00, 0x00);
       }
     }
 
@@ -441,6 +442,28 @@ export class MachineCodeEncoder {
     else if (op === 'INT' && operands.length === 1) {
       const intNum = Number(operands[0].value) & 0xFF;
       bytes.push(0xCD, intNum);
+    }
+
+    // 15. IN (Intel 8086 Port Input: E4 ib, E5 ib, EC, ED)
+    else if (op === 'IN' && operands.length === 2) {
+      const [dst, src] = operands;
+      const is16 = dst.type === 'register' && dst.value === 'AX';
+      if (src.type === 'register' && src.value === 'DX') {
+        bytes.push(is16 ? 0xED : 0xEC);
+      } else if (src.type === 'immediate') {
+        bytes.push(is16 ? 0xE5 : 0xE4, Number(src.value) & 0xFF);
+      }
+    }
+
+    // 16. OUT (Intel 8086 Port Output: E6 ib, E7 ib, EE, EF)
+    else if (op === 'OUT' && operands.length === 2) {
+      const [dst, src] = operands;
+      const is16 = src.type === 'register' && src.value === 'AX';
+      if (dst.type === 'register' && dst.value === 'DX') {
+        bytes.push(is16 ? 0xEF : 0xEE);
+      } else if (dst.type === 'immediate') {
+        bytes.push(is16 ? 0xE7 : 0xE6, Number(dst.value) & 0xFF);
+      }
     }
 
     // Fallback if empty

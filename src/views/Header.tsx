@@ -1,21 +1,53 @@
 /**
- * 8086 Studio - Intel 8086 Simulator
- * View: Header Navigation Bar (Section 2A: Logo, Simulator Status, Ejemplos, Referencia, Theme Toggle)
+ * 8086 Studio - Intel 8086 Simulator | SmartLift 8086
+ * View: Unified Top Navigation Bar (Branding, Mode Switcher, SmartLift Controls, Ejemplos, Referencia, Dark/Light Theme)
  */
 
 import React from 'react';
 import { ExecutionStatus } from '../models/CPUState';
-import { Cpu, Sun, Moon, BookOpen, Sparkles, AlertTriangle, StopCircle, LayoutGrid } from 'lucide-react';
+import { SmartLiftSpeedPreset } from '../controllers/SimulatorController';
+import {
+  Cpu,
+  Sun,
+  Moon,
+  BookOpen,
+  Sparkles,
+  AlertTriangle,
+  StopCircle,
+  LayoutGrid,
+  Building2,
+  Wrench,
+  Play,
+  Pause,
+  Square,
+  StepForward,
+  StepBack,
+  RotateCcw,
+  RefreshCw,
+} from 'lucide-react';
+
+export type AppLayoutMode = 'smartlift' | 'emu8086' | 'studio';
 
 interface HeaderProps {
   theme: 'dark' | 'light';
-  layoutMode: 'emu8086' | 'studio';
+  layoutMode: AppLayoutMode;
   status: ExecutionStatus;
   errorMessage?: string;
+  smartLiftSpeed: SmartLiftSpeedPreset;
   onToggleTheme: () => void;
-  onLayoutModeChange: (mode: 'emu8086' | 'studio') => void;
+  onLayoutModeChange: (mode: AppLayoutMode) => void;
   onOpenExamples: () => void;
   onOpenReference: () => void;
+  onAssemble: () => void;
+  onRun: () => void;
+  onPause: () => void;
+  onStop: () => void;
+  onStepForward: () => void;
+  onStepBackward: () => void;
+  onReset: () => void;
+  onResetFullScenario: () => void;
+  onSmartLiftSpeedChange: (preset: SmartLiftSpeedPreset) => void;
+  onLoadSmartLiftProgram: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -23,124 +55,259 @@ export const Header: React.FC<HeaderProps> = ({
   layoutMode,
   status,
   errorMessage,
+  smartLiftSpeed,
   onToggleTheme,
   onLayoutModeChange,
   onOpenExamples,
   onOpenReference,
+  onAssemble,
+  onRun,
+  onPause,
+  onStop,
+  onStepForward,
+  onStepBackward,
+  onReset,
+  onResetFullScenario,
+  onSmartLiftSpeedChange,
+  onLoadSmartLiftProgram,
 }) => {
-  return (
-    <header className="bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 font-sans">
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-        {/* Brand Logo, Name & Simulator Status Indicator */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-black shadow-md shadow-cyan-500/20 shrink-0">
-            <Cpu className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-slate-100 font-mono">
-                8086 <span className="text-cyan-500">STUDIO</span>
-              </h1>
+  const isSmartLift = layoutMode === 'smartlift';
+  const isRunning = status === 'running';
 
-              {/* Live Simulator Status Badge */}
-              {status === 'running' && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                  Ejecutando
-                </span>
-              )}
-              {status === 'paused' && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  Pausado
-                </span>
-              )}
-              {status === 'halted' && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                  <StopCircle className="w-3 h-3" />
-                  Detenido
-                </span>
-              )}
-              {(status === 'ready' || status === 'idle') && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
-                  Listo
-                </span>
-              )}
-              {status === 'error' && (
-                <span
-                  title={errorMessage}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
-                >
-                  <AlertTriangle className="w-3 h-3" />
-                  Error
-                </span>
-              )}
+  return (
+    <header className="bg-white/95 dark:bg-[#091220]/95 backdrop-blur-md border-b border-slate-200 dark:border-cyan-500/25 sticky top-0 z-30 font-sans shadow-sm">
+      <div className="max-w-[1680px] mx-auto px-2 sm:px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5">
+        {/* Brand Logo, Name & Mode Switcher */}
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="p-1.5 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 text-slate-950 shadow-md shadow-cyan-500/20 shrink-0">
+            <Cpu className="w-4 h-4" />
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <h1 className="text-sm font-black tracking-tight text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">
+              8086 <span className="text-cyan-600 dark:text-cyan-400">STUDIO</span>
+              <span className="mx-1 text-slate-400 dark:text-slate-600 font-normal">|</span>
+              <span className="text-sky-600 dark:text-sky-300">SmartLift</span>
+            </h1>
+
+            {/* Mode Switcher: Emulador | Extendida | SmartLift */}
+            <div className="flex items-center bg-slate-100 dark:bg-[#0d182b] p-0.5 rounded-lg border border-slate-300 dark:border-cyan-500/30 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => onLayoutModeChange('emu8086')}
+                className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md transition-colors ${
+                  layoutMode === 'emu8086'
+                    ? 'bg-cyan-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+                title="Emulador original Intel 8086"
+              >
+                <LayoutGrid className="w-3 h-3" />
+                <span>Emulador</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onLayoutModeChange('studio')}
+                className={`hidden 2xl:flex items-center gap-1 px-1.5 py-0.5 rounded-md transition-colors ${
+                  layoutMode === 'studio'
+                    ? 'bg-cyan-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+                title="Vista Studio extendida"
+              >
+                <span>Extendida</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onLayoutModeChange('smartlift')}
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors ${
+                  isSmartLift
+                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+                title="Simulador electromecánico SmartLift 8086 controlado por IN/OUT"
+              >
+                <Building2 className="w-3 h-3" />
+                <span>SmartLift</span>
+              </button>
             </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden md:block">
-              Ensamblador Real Intel 8086 · Código Máquina · Registros · FLAGS · Memoria y Variables
-            </p>
+
+            {/* Live Status Pill */}
+            {status === 'running' && (
+              <span className="hidden 2xl:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                Ejecutando
+              </span>
+            )}
+            {status === 'paused' && (
+              <span className="hidden 2xl:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                Pausado
+              </span>
+            )}
+            {status === 'halted' && (
+              <span className="hidden 2xl:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                <StopCircle className="w-3 h-3" />
+                Detenido
+              </span>
+            )}
+            {status === 'error' && (
+              <span
+                title={errorMessage}
+                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+              >
+                <AlertTriangle className="w-3 h-3" />
+                Error
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Action Buttons: Layout Switcher, Ejemplos, Referencia, Theme Toggle */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Classic Emulator vs Extended View Toggle */}
-          <div className="hidden lg:flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-semibold">
+        {/* CENTER EXECUTION TOOLBAR (Single row matching reference image) */}
+        {isSmartLift && (
+          <div className="flex items-center gap-1 flex-wrap xl:flex-nowrap">
             <button
               type="button"
-              onClick={() => onLayoutModeChange('emu8086')}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors ${
-                layoutMode === 'emu8086'
-                  ? 'bg-cyan-500 text-black font-bold shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-              title="Vista compacta del Emulador 8086 (Registros + Memoria + Desensamblado + Código + Variables)"
+              onClick={onAssemble}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-slate-300 dark:hover:bg-[#1a2f4d] border border-slate-300 dark:border-cyan-500/25 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              title="Ensamblar código ASM en código máquina 8086"
             >
-              <LayoutGrid className="w-3 h-3" />
-              <span>Emulador</span>
+              <Wrench className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
+              <span>Ensamblar</span>
             </button>
+
             <button
               type="button"
-              onClick={() => onLayoutModeChange('studio')}
-              className={`px-2 py-1 rounded-md transition-colors ${
-                layoutMode === 'studio'
-                  ? 'bg-cyan-500 text-black font-bold shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-              title="Vista extendida con paneles completos"
+              onClick={onRun}
+              disabled={isRunning}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-bold shadow-sm shadow-emerald-600/25"
+              title="Ejecutar CPU 8086 y simulación física sincronizada"
             >
-              <span>Extendida</span>
+              <Play className="w-3 h-3 fill-current" />
+              <span>Ejecutar</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onPause}
+              disabled={!isRunning}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-amber-500/20 disabled:opacity-45 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              title="Pausar CPU y congelar reloj físico"
+            >
+              <Pause className="w-3 h-3 text-amber-500" />
+              <span>Pausa</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onStop}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/20 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              title="Detener ejecución (HLT)"
+            >
+              <Square className="w-2.5 h-2.5 text-rose-500 fill-current" />
+              <span className="hidden lg:inline">Detener</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onStepForward}
+              disabled={isRunning}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-blue-500/20 disabled:opacity-45 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              title="Ejecutar 1 instrucción paso a paso"
+            >
+              <StepForward className="w-3 h-3 text-blue-500 dark:text-cyan-400" />
+              <span>Paso</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onStepBackward}
+              disabled={isRunning}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-purple-500/20 disabled:opacity-45 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              title="Retroceder 1 instrucción (restaura CPU y puertos)"
+            >
+              <StepBack className="w-3 h-3 text-purple-500 dark:text-purple-400" />
+              <span>Retroceder</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onReset}
+              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-slate-300 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              title="Reiniciar CPU (registros, FLAGS y memoria) sin teletransportar la cabina"
+            >
+              <RotateCcw className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
+              <span>Reiniciar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onResetFullScenario}
+              className="p-1.5 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/15 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              title="Reiniciar escenario completo (edificio, cabina a Piso 2, pasajeros, fallas y CPU)"
+            >
+              <RefreshCw className="w-3 h-3 text-rose-500" />
+            </button>
+
+            {/* Speed preset selector */}
+            <select
+              value={smartLiftSpeed}
+              onChange={e => onSmartLiftSpeedChange(e.target.value as SmartLiftSpeedPreset)}
+              className="text-[10.5px] font-mono font-bold px-1.5 py-1 rounded-md bg-slate-100 dark:bg-[#0d182b] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-cyan-300"
+              title="Velocidad de reloj de la CPU en modo SmartLift"
+            >
+              <option value="realtime">Tiempo real</option>
+              <option value="normal">Normal</option>
+              <option value="slow">Didáctico</option>
+            </select>
           </div>
+        )}
+
+        {/* RIGHT UTILITY BUTTONS: ascensor.asm quick reload, Ejemplos, Referencia, Theme Toggle (Light/Dark preserved!) */}
+        <div className="flex items-center gap-1 shrink-0">
+          {isSmartLift && (
+            <button
+              type="button"
+              onClick={onLoadSmartLiftProgram}
+              className="hidden 2xl:flex items-center gap-1 px-2 py-1 rounded-md border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-[11px] font-bold"
+              title="Cargar el programa original ascensor.asm"
+            >
+              <span>ascensor.asm</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onOpenExamples}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-black text-xs font-bold shadow-sm transition-colors"
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-cyan-500 hover:bg-cyan-600 text-slate-950 text-[11px] font-bold shadow-sm"
             title="Abrir biblioteca de ejemplos ejecutables"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Ejemplos</span>
+            <Sparkles className="w-3 h-3" />
+            <span className="hidden sm:inline">Ejemplos</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenReference}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors"
-            title="Abrir referencia de instrucciones, directivas y sistemas numéricos"
+            className="flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold"
+            title="Abrir referencia de instrucciones 8086 (incluye IN/OUT y mapa de puertos)"
           >
             <BookOpen className="w-3.5 h-3.5 text-blue-500" />
-            <span className="hidden sm:inline">Referencia</span>
+            <span className="hidden 2xl:inline">Referencia</span>
           </button>
 
+          {/* Dark / Light Mode Toggle (explicitly preserved!) */}
           <button
             type="button"
             onClick={onToggleTheme}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+            className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
             title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
+            {theme === 'dark' ? (
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-slate-700" />
+            )}
           </button>
         </div>
       </div>

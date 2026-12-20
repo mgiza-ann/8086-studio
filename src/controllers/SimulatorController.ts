@@ -1,12 +1,15 @@
 /**
  * 8086 Studio - Intel 8086 Simulator
- * Controller: Execution loop orchestrator, stepping, timers, console logging & protection
+ * Controller: Execution loop orchestrator, stepping, timers, virtual I/O device sync & console logging
  */
 
 import { CPU } from '../core/CPU';
+import { PortIOEvent } from '../core/IOPortBus';
+import { SmartLiftDevice, SmartLiftState } from '../devices/SmartLiftDevice';
 import { CPUStateSnapshot, ExecutionStatus } from '../models/CPUState';
 import { HistoryStep } from '../models/HistoryStep';
 import { ParseError, Parser } from '../core/Parser';
+import { SoundService } from '../services/SoundService';
 import { formatPhysicalAddress, toHex } from '../utils/Formatters';
 
 export type ConsoleLogType = 'info' | 'success' | 'warning' | 'error' | 'step';
@@ -25,11 +28,16 @@ export type SimulatorListener = (
   lastStep: HistoryStep | null
 ) => void;
 
+export type SmartLiftSpeedPreset = 'slow' | 'normal' | 'realtime';
+
 export class SimulatorController {
   private cpu: CPU;
+  private smartLift: SmartLiftDevice;
   private timerId: number | null = null;
   private executionSpeedMs: number = 400;
-  private maxExecutionSteps: number = 10000; // Protection against infinite loops
+  private maxExecutionSteps: number = 10000; // Protection against infinite loops in classic mode
+  private continuousDeviceMode: boolean = false;
+  private smartLiftSpeed: SmartLiftSpeedPreset = 'realtime';
   private listeners: Set<SimulatorListener> = new Set();
   private lastExecutedStep: HistoryStep | null = null;
   private currentCode: string = '';
@@ -39,10 +47,74 @@ export class SimulatorController {
 
   constructor(cpu?: CPU) {
     this.cpu = cpu || new CPU();
+    this.smartLift = new SmartLiftDevice();
+    this.cpu.ioBus.registerDevice(this.smartLift);
+
+    // Connect synthesized electromechanical audio to real device events
+    this.smartLift.subscribe((st, ev) => {
+      if (this.cpu.getStatus() === 'running') {
+        SoundService.updateMotorHum(Math.abs(st.velocity));
+        if (st.alarmActive) SoundService.playAlarmPulse();
+        if (st.doorStatusLabel === 'Abriendo' || st.doorStatusLabel === 'Cerrando') {
+          SoundService.playDoorSound();
+        }
+      } else {
+        SoundService.stopMotorHum();
+      }
+      if (ev?.type === 'door_opened') {
+        SoundService.playArrivalChime();
+      }
+    });
   }
 
   public getCPU(): CPU {
     return this.cpu;
+  }
+
+  public getSmartLift(): SmartLiftDevice {
+    return this.smartLift;
+  }
+
+  public getSmartLiftState(): SmartLiftState {
+    return this.smartLift.getState();
+  }
+
+  public getPortEvents(onlyChanges: boolean = false): PortIOEvent[] {
+    return this.cpu.ioBus.getEventLog(onlyChanges);
+  }
+
+  public clearPortLog(): void {
+    this.cpu.ioBus.clearLog();
+    this.notify();
+  }
+
+  public setContinuousDeviceMode(enabled: boolean): void {
+    if (this.continuousDeviceMode === enabled) return;
+    const wasRunning = this.timerId !== null;
+    if (wasRunning) this.pause();
+    this.continuousDeviceMode = enabled;
+    // During high-frequency continuous loops, disable heavy device snapshots per instruction;
+    // single-stepping always re-enables snapshot capture so Undo restores device state!
+    this.cpu.setCaptureDeviceSnapshots(!enabled);
+    if (wasRunning) this.run();
+    this.notify();
+  }
+
+  public isContinuousDeviceMode(): boolean {
+    return this.continuousDeviceMode;
+  }
+
+  public setSmartLiftSpeed(preset: SmartLiftSpeedPreset): void {
+    this.smartLiftSpeed = preset;
+    if (this.timerId !== null && this.continuousDeviceMode) {
+      this.pause();
+      this.run();
+    }
+    this.notify();
+  }
+
+  public getSmartLiftSpeed(): SmartLiftSpeedPreset {
+    return this.smartLiftSpeed;
   }
 
   public getValidationErrors(): ParseError[] {
@@ -55,6 +127,14 @@ export class SimulatorController {
 
   public clearConsole(): void {
     this.consoleLogs = [];
+    this.cpu.clearScreen();
+    this.notify();
+  }
+
+  public sendConsoleInput(text: string): void {
+    if (!text) return;
+    this.cpu.enqueueInputString(text);
+    this.pushLog('info', `Entrada ASCII enviada al búfer de teclado: "${text}"`);
     this.notify();
   }
 
@@ -115,10 +195,6 @@ export class SimulatorController {
     };
   }
 
-  /**
-   * Explicitly assembles source code into Intel 8086 machine code, loads bytes into CS:IP,
-   * resets IP to start of program, and logs assembly metrics in the console.
-   */
   public assembleCode(code: string): { success: boolean; errors: ParseError[] } {
     this.pause();
     this.currentCode = code;
@@ -195,11 +271,19 @@ export class SimulatorController {
       return null;
     }
 
+    // Always capture device snapshots during manual single-stepping so Retroceder restores ports & lift state
+    this.cpu.setCaptureDeviceSnapshots(true);
     this.cpu.setStatus('running');
     const stepRecord = this.cpu.step();
     this.lastExecutedStep = stepRecord;
 
     if (stepRecord) {
+      // Advance a tiny deterministic physical slice during single-step in SmartLift mode
+      // so actuators visually react without breaking undo
+      if (this.continuousDeviceMode) {
+        this.smartLift.advancePhysics(0.03);
+      }
+
       this.pushLog(
         'step',
         `Paso #${stepRecord.stepNumber} [Línea ${stepRecord.line}]: ${stepRecord.instructionText}`,
@@ -209,6 +293,8 @@ export class SimulatorController {
       if (this.cpu.getStatus() === 'halted') {
         this.pushLog('success', `Ejecución finalizada correctamente tras ${stepRecord.stepNumber} paso(s).`);
       }
+    } else if (this.cpu.isWaitingForInput()) {
+      this.pushLog('warning', 'Esperando entrada de carácter en la Consola ASCII (INT 21H AH=01H / INT 16H).');
     } else if (this.cpu.getStatus() === 'error') {
       this.pushLog('error', this.cpu.getErrorMessage() || 'Error en tiempo de ejecución.');
     }
@@ -227,7 +313,7 @@ export class SimulatorController {
     const history = this.cpu.getHistory();
     this.lastExecutedStep = history.length > 0 ? history[history.length - 1] : null;
     if (success) {
-      this.pushLog('info', `Retroceso realizado. Estado restaurado al paso #${history.length}.`);
+      this.pushLog('info', `Retroceso realizado. Estado restaurado al paso #${this.cpu.getStepCount()}.`);
     }
     this.notify();
     return success;
@@ -248,6 +334,66 @@ export class SimulatorController {
     }
 
     this.cpu.setStatus('running');
+    this.cpu.setCaptureDeviceSnapshots(!this.continuousDeviceMode);
+
+    if (this.continuousDeviceMode) {
+      // Real-time electromechanical device loop: decouples CPU batch speed from physical clock
+      const frameMs = this.smartLiftSpeed === 'slow' ? 180 : this.smartLiftSpeed === 'normal' ? 60 : 40;
+      const batchInstructions =
+        this.smartLiftSpeed === 'slow' ? 3 : this.smartLiftSpeed === 'normal' ? 35 : 90;
+      const physicsDt = this.smartLiftSpeed === 'slow' ? 0.03 : frameMs / 1000;
+
+      this.pushLog(
+        'info',
+        `SmartLift 8086 en ejecución continua (${this.smartLiftSpeed === 'realtime' ? 'Tiempo real' : this.smartLiftSpeed === 'normal' ? 'Normal' : 'Didáctico lento'}).`
+      );
+      this.notify();
+
+      this.timerId = window.setInterval(() => {
+        if (this.cpu.getStatus() !== 'running') {
+          this.pause();
+          return;
+        }
+
+        let lastRec: HistoryStep | null = null;
+        for (let i = 0; i < batchInstructions; i++) {
+          const rec = this.cpu.step();
+          if (rec) {
+            lastRec = rec;
+          } else {
+            // Either waiting for blocking console input, halted, or error
+            if (this.cpu.isWaitingForInput()) {
+              break;
+            }
+            if (this.cpu.getStatus() === 'halted' || this.cpu.getStatus() === 'error') {
+              break;
+            }
+          }
+        }
+
+        if (lastRec) {
+          this.lastExecutedStep = lastRec;
+        }
+
+        // Advance physical elevator simulation strictly in lockstep with running CPU clock
+        this.smartLift.advancePhysics(physicsDt);
+
+        if (this.cpu.getStatus() === 'halted') {
+          this.pushLog('success', `Programa finalizado en ${this.cpu.getStepCount()} paso(s).`);
+          this.pause();
+        } else if (this.cpu.getStatus() === 'error') {
+          if (this.cpu.getErrorMessage()) {
+            this.pushLog('error', this.cpu.getErrorMessage()!);
+          }
+          this.pause();
+        }
+
+        this.notify();
+      }, frameMs);
+      return;
+    }
+
+    // Classic Emulator Mode (keeps 10,000-step infinite-loop safety guard intact!)
     this.pushLog('info', `Ejecución automática iniciada (${this.executionSpeedMs} ms/instrucción).`);
     this.notify();
 
@@ -256,6 +402,11 @@ export class SimulatorController {
     this.timerId = window.setInterval(() => {
       if (this.cpu.getStatus() !== 'running') {
         this.pause();
+        return;
+      }
+
+      if (this.cpu.isWaitingForInput() && !this.cpu.hasPendingInput()) {
+        // Wait smoothly for ASCII console input without tripping infinite-loop counter
         return;
       }
 
@@ -272,16 +423,22 @@ export class SimulatorController {
       }
 
       const stepRecord = this.cpu.step();
-      this.lastExecutedStep = stepRecord;
-
       if (stepRecord) {
+        this.lastExecutedStep = stepRecord;
         this.pushLog(
           'step',
           `Paso #${stepRecord.stepNumber} [Línea ${stepRecord.line}]: ${stepRecord.instructionText}`,
           stepRecord.explanation,
           stepRecord.line
         );
+      } else if (this.cpu.isWaitingForInput()) {
+        this.pushLog('warning', 'Esperando carácter en la Consola ASCII...');
+        this.notify();
+        return;
       }
+
+      // Advance virtual clock ticks gently in classic mode too so countdown timer examples work!
+      this.smartLift.advancePhysics(Math.min(0.1, this.executionSpeedMs / 1000));
 
       if (this.cpu.getStatus() === 'halted') {
         this.pushLog('success', `Programa finalizado en ${this.cpu.getStepCount()} paso(s).`);
@@ -302,9 +459,10 @@ export class SimulatorController {
       clearInterval(this.timerId);
       this.timerId = null;
     }
+    SoundService.stopMotorHum();
     if (this.cpu.getStatus() === 'running') {
       this.cpu.setStatus('paused');
-      this.pushLog('warning', 'Ejecución pausada por el usuario.');
+      this.pushLog('warning', 'Ejecución pausada (CPU y tiempo físico congelados).');
       this.notify();
     }
   }
@@ -316,6 +474,9 @@ export class SimulatorController {
     this.notify();
   }
 
+  /**
+   * Resets CPU (registers, flags, memory, IP) cleanly without teleporting the SmartLift cabin.
+   */
   public reset(): void {
     this.pause();
     this.lastExecutedStep = null;
@@ -324,9 +485,22 @@ export class SimulatorController {
     this.notify();
   }
 
+  /**
+   * Resets the ENTIRE SmartLift scenario (building, cabin position, passengers, faults, port log & CPU).
+   */
+  public resetFullScenario(): void {
+    this.pause();
+    this.lastExecutedStep = null;
+    this.smartLift.resetScenario();
+    this.cpu.ioBus.clearLog();
+    this.cpu.loadProgram(this.currentCode);
+    this.pushLog('info', 'Escenario completo SmartLift 8086 y procesador reiniciados.');
+    this.notify();
+  }
+
   public setExecutionSpeed(speedMs: number): void {
     this.executionSpeedMs = Math.max(30, Math.min(2000, speedMs));
-    if (this.timerId !== null) {
+    if (this.timerId !== null && !this.continuousDeviceMode) {
       this.pause();
       this.run();
     }
