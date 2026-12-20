@@ -185,9 +185,9 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
   it('assembles ascensor.asm cleanly and moves cabin progressively to a requested floor via real IN/OUT', () => {
     const { bus, lift, cpu } = setupSmartLift();
 
-    // Start at floor 2; press hall DOWN button on floor 4
+    // Start at floor 2; press hall DOWN button on floor 4 (~2.8s/floor -> ~7.5s total)
     lift.pressHallCall(4, 'down');
-    runCycles(cpu, lift, 5.0);
+    runCycles(cpu, lift, 8.0);
 
     const st = lift.getState();
     expect(Math.round(st.cabinPos)).toBe(4);
@@ -204,15 +204,15 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
     expect(lift.getState().perspective).toBe('hallway');
     expect(lift.getState().viewedHallFloor).toBe(0);
 
-    // Run until cabin arrives at PB, opens doors, Elena enters -> perspective switches to cabin
-    runCycles(cpu, lift, 7.5);
+    // Run until cabin arrives at PB, opens doors (~2.2s), Elena enters (~1.4s) -> perspective switches to cabin
+    runCycles(cpu, lift, 12.5);
     let st = lift.getState();
     const elena = st.passengers.find(p => p.name === 'Elena')!;
     expect(['inside', 'traveling']).toContain(elena.state);
     expect(st.perspective).toBe('cabin');
 
     // Continue running until Elena arrives at Piso 3 and exits -> perspective switches back to hallway at P3
-    runCycles(cpu, lift, 12.0);
+    runCycles(cpu, lift, 20.0);
     st = lift.getState();
     const elenaAfter = st.passengers.find(p => p.name === 'Elena')!;
     expect(elenaAfter.state).toBe('arrived');
@@ -223,7 +223,7 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
   it('responds to non-blocking ASCII keyboard floor command (0..4) without blocking sensors', () => {
     const { lift, cpu } = setupSmartLift();
     cpu.enqueueInputChar('0');
-    runCycles(cpu, lift, 6.0);
+    runCycles(cpu, lift, 8.0);
     expect(Math.round(lift.getState().cabinPos)).toBe(0);
     expect(cpu.getScreenOutput()).toContain('[CMD] Solicitud ASCII -> Piso 0');
   });
@@ -232,7 +232,7 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
     const { lift, cpu } = setupSmartLift();
     lift.setFault('floor_sensor', true, 4);
     lift.pressCabinButton(4);
-    runCycles(cpu, lift, 7.0);
+    runCycles(cpu, lift, 10.0);
 
     const st = lift.getState();
     expect(st.displayFault).toBe(true);
@@ -246,7 +246,7 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
     const { lift, cpu } = setupSmartLift();
     lift.setFault('door_closed_sensor', true);
     lift.pressCabinButton(4);
-    runCycles(cpu, lift, 4.5);
+    runCycles(cpu, lift, 6.0);
 
     const st = lift.getState();
     expect(Math.round(st.cabinPos)).toBe(2); // Did NOT leave floor 2
@@ -259,7 +259,7 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
     const { lift, cpu } = setupSmartLift();
     lift.setFault('overload', true);
     lift.pressCabinButton(4);
-    runCycles(cpu, lift, 2.5);
+    runCycles(cpu, lift, 3.0);
 
     const st = lift.getState();
     expect(st.totalWeightKg).toBeGreaterThan(450);
@@ -273,13 +273,13 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
   it('CASE 4: reopens doors immediately when obstacle occurs during closing', () => {
     const { lift, cpu } = setupSmartLift();
     lift.pressDoorOpenButton();
-    runCycles(cpu, lift, 1.5); // Doors open
+    runCycles(cpu, lift, 2.8); // Doors glide fully open (~2.2s)
     expect(lift.getState().doorOpen).toBeGreaterThan(0.95);
 
     lift.pressDoorCloseButton();
-    runCycles(cpu, lift, 0.35); // Start closing
+    runCycles(cpu, lift, 0.7); // Start closing
     lift.setFault('obstacle', true);
-    runCycles(cpu, lift, 1.0); // ASM detects obstacle and reopens
+    runCycles(cpu, lift, 2.0); // ASM detects obstacle and reopens
 
     expect(lift.getState().doorOpen).toBeGreaterThan(0.9);
     expect(cpu.getScreenOutput()).toContain('Obstaculo detectado');

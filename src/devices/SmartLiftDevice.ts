@@ -695,10 +695,10 @@ export class SmartLiftDevice implements VirtualIODevice {
 
     const hasPower = !s.faults.powerCut;
 
-    // 1. DOOR ACTUATOR PHYSICS
+    // 1. DOOR ACTUATOR PHYSICS (smooth ~2.2s glide for clear classroom visualization)
     const prevDoorOpen = s.doorOpen;
     if (hasPower) {
-      const doorSpeed = 0.95; // full open/close in ~1.05s
+      const doorSpeed = 0.45; // full open/close in ~2.2s
       if (s.doorCommand === 1) {
         s.doorOpen = Math.min(1, s.doorOpen + doorSpeed * dt);
       } else if (s.doorCommand === 2) {
@@ -712,10 +712,10 @@ export class SmartLiftDevice implements VirtualIODevice {
       emittedEvent = { type: 'door_opened', floor: Math.round(s.cabinPos) as FloorNumber };
     }
 
-    // 2. MAIN TRACTION MOTOR & BRAKE PHYSICS
-    const maxSpeed = 0.68; // floors per second (~1.5s per floor)
-    const accel = 1.5;
-    const decel = 2.6;
+    // 2. MAIN TRACTION MOTOR & BRAKE PHYSICS (calm ~2.8s/floor glide for clear visualization)
+    const maxSpeed = 0.36; // floors per second (~2.8s per floor)
+    const accel = 0.72;
+    const decel = 1.45;
 
     const canMotorDrive =
       hasPower &&
@@ -763,7 +763,7 @@ export class SmartLiftDevice implements VirtualIODevice {
 
     for (const p of s.passengers) {
       if (p.state === 'walking') {
-        p.progress = Math.min(1, p.progress + dt * 1.15);
+        p.progress = Math.min(1, p.progress + dt * 0.75);
         if (p.progress >= 1) {
           p.state = 'waiting';
           p.progress = 0;
@@ -789,11 +789,11 @@ export class SmartLiftDevice implements VirtualIODevice {
         }
       } else if (p.state === 'entering') {
         if (s.doorOpen >= 0.45) {
-          p.progress = Math.min(1, p.progress + dt * 1.15);
+          p.progress = Math.min(1, p.progress + dt * 0.72);
           if (p.progress >= 1) {
             p.state = 'inside';
             p.progress = 1;
-            p.insideDelay = 0.45;
+            p.insideDelay = 0.65;
             if (s.autoFollowEnabled && s.followedPassengerId === p.id) {
               s.perspective = 'cabin';
               emittedEvent = { type: 'entered_cabin', passengerId: p.id, floor: p.originFloor };
@@ -833,7 +833,7 @@ export class SmartLiftDevice implements VirtualIODevice {
         }
       } else if (p.state === 'exiting') {
         if (s.doorOpen >= 0.45) {
-          p.progress = Math.min(1, p.progress + dt * 1.15);
+          p.progress = Math.min(1, p.progress + dt * 0.72);
           if (p.progress >= 1) {
             p.state = 'arrived';
             p.progress = 1;

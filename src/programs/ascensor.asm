@@ -49,10 +49,10 @@ OUT_ACK_UP   EQU 28h
 OUT_ACK_DN   EQU 29h
 
 PESO_MAX     EQU 450
-T_PUERTA_ABI EQU 26       ; 2.6 s puertas abiertas
-T_LIM_PUERTA EQU 32       ; 3.2 s timeout sensor de puerta
+T_PUERTA_ABI EQU 34       ; 3.4 s puertas abiertas
+T_LIM_PUERTA EQU 48       ; 4.8 s timeout sensor de puerta
 T_LIM_MOTOR  EQU 14       ; 1.4 s deteccion de fallo de motor
-T_LIM_VIAJE  EQU 38       ; 3.8 s timeout por piso (sensor de piso)
+T_LIM_VIAJE  EQU 56       ; 5.6 s timeout por piso (sensor de piso)
 
 ORG 100h
 
