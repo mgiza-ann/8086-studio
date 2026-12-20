@@ -75,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isRunning = status === 'running';
 
   return (
-    <header className="bg-white/95 dark:bg-[#091220]/95 backdrop-blur-md border-b border-slate-200 dark:border-cyan-500/25 sticky top-0 z-30 font-sans shadow-sm">
+    <header className="bg-white/95 dark:bg-[#091220]/95 backdrop-blur-md border-b border-slate-200 dark:border-cyan-500/25 relative z-30 font-sans shadow-sm">
       <div className="max-w-[1680px] mx-auto px-2 sm:px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5">
         {/* Brand Logo, Name & Mode Switcher */}
         <div className="flex items-center gap-2 min-w-0">

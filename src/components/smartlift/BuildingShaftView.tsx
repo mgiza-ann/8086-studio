@@ -13,12 +13,15 @@ import {
   formatFloorName,
 } from '../../devices/SmartLiftDevice';
 import { PassengerFigure } from './PassengerFigure';
-import { Volume2, VolumeX, Building2, Zap } from 'lucide-react';
+import { Volume2, VolumeX, Building2, Zap, Play } from 'lucide-react';
+import { ExecutionStatus } from '../../models/CPUState';
 
 interface BuildingShaftViewProps {
   state: SmartLiftState;
+  cpuStatus: ExecutionStatus;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  onRunCpu: () => void;
   onPressHallCall: (floor: FloorNumber, dir: 'up' | 'down') => void;
   onSelectPassenger: (id: number) => void;
   onSelectHallFloor: (floor: FloorNumber) => void;
@@ -43,13 +46,22 @@ const PottedPlant: React.FC = () => (
 
 export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
   state,
+  cpuStatus,
   soundEnabled,
   onToggleSound,
+  onRunCpu,
   onPressHallCall,
   onSelectPassenger,
   onSelectHallFloor,
   onSetFault,
 }) => {
+  const hasPendingCall =
+    state.cabinButtonsMask !== 0 ||
+    state.hallUpMask !== 0 ||
+    state.hallDownMask !== 0 ||
+    state.doorOpenButtonTimer > 0 ||
+    state.doorCloseButtonTimer > 0;
+  const needsCpuStart = cpuStatus !== 'running' && hasPendingCall;
   const cabinBottomPct = (state.cabinPos / 5) * 100;
   const counterweightPos = 4 - state.cabinPos;
   const cwBottomPct = (counterweightPos / 5) * 100;
@@ -99,6 +111,23 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Helpful banner when user clicks elevator buttons while 8086 CPU is not running yet */}
+      {needsCpuStart && (
+        <div className="px-2.5 py-1.5 bg-amber-500/15 border-b border-amber-500/35 flex items-center justify-between gap-2 text-[10.5px]">
+          <span className="text-amber-700 dark:text-amber-300 font-semibold leading-tight">
+            Llamada registrada en puertos IN. Inicia el 8086 para atenderla:
+          </span>
+          <button
+            type="button"
+            onClick={onRunCpu}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] shrink-0 shadow"
+          >
+            <Play className="w-2.5 h-2.5 fill-current" />
+            <span>Ejecutar</span>
+          </button>
+        </div>
+      )}
 
       {/* 3D Architectural Cutaway Structural Frame */}
       <div className="flex-1 p-2 bg-gradient-to-b from-slate-200 to-slate-300 dark:from-[#0f1726] dark:to-[#070c17] flex flex-col">

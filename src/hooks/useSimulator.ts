@@ -25,7 +25,17 @@ export function useSimulator() {
 
   const [code, setCode] = useState<string>(() => {
     const saved = LocalStorageDAO.getCurrentCode();
-    return saved || SMARTLIFT_ASM_CODE;
+    if (!saved || !saved.trim()) return SMARTLIFT_ASM_CODE;
+    // Auto-migrate stale default code (old datoA/datoB or previous ascensor.asm timeouts)
+    // while preserving any custom user-edited SmartLift ASM programs!
+    const isOldDefault =
+      saved.includes('datoA db 5') ||
+      (saved.includes('SMARTLIFT 8086') && saved.includes('T_LIM_VIAJE  EQU 38'));
+    if (isOldDefault) {
+      LocalStorageDAO.saveCurrentCode(SMARTLIFT_ASM_CODE);
+      return SMARTLIFT_ASM_CODE;
+    }
+    return saved;
   });
 
   const [snapshot, setSnapshot] = useState<CPUStateSnapshot>(() => controller.getCPU().getSnapshot());

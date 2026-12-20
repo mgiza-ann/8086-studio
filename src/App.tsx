@@ -152,6 +152,7 @@ export const App: React.FC = () => {
             onSendConsoleInput={sendConsoleInput}
             onClearPortLog={clearPortLog}
             onRadixChange={setRadix}
+            onRun={run}
             onOpenExamples={() => setIsExamplesOpen(true)}
             onOpenComparison={() => setIsComparisonOpen(true)}
           />

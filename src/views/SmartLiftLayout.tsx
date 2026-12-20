@@ -70,6 +70,7 @@ interface SmartLiftLayoutProps {
   onSendConsoleInput: (text: string) => void;
   onClearPortLog: () => void;
   onRadixChange: (r: 'HEX' | 'DEC' | 'BIN') => void;
+  onRun: () => void;
   onOpenExamples: () => void;
   onOpenComparison: () => void;
 }
@@ -81,6 +82,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
   memory,
   memoryVersion,
   screenOutput,
+  status,
   waitingForInput,
   executedLine,
   nextLine,
@@ -110,6 +112,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
   onSendConsoleInput,
   onClearPortLog,
   onRadixChange,
+  onRun,
   onOpenExamples,
   onOpenComparison,
 }) => {
@@ -186,8 +189,10 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
         <div className="min-w-0 min-h-[505px]">
           <BuildingShaftView
             state={smartLiftState}
+            cpuStatus={status}
             soundEnabled={soundEnabled}
             onToggleSound={handleToggleSound}
+            onRunCpu={onRun}
             onPressHallCall={(floor: FloorNumber, dir: 'up' | 'down') => smartLift.pressHallCall(floor, dir)}
             onSelectPassenger={id => smartLift.setFollowedPassenger(id)}
             onSelectHallFloor={floor => {
