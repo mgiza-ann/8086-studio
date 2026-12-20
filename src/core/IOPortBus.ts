@@ -230,8 +230,8 @@ export class IOPortBus {
 
     if (changed) {
       this.changeLog.push(event);
-      if (this.changeLog.length > this.maxLogEntries) {
-        this.changeLog.splice(0, this.changeLog.length - this.maxLogEntries);
+      if (this.changeLog.length > 2000) {
+        this.changeLog.splice(0, this.changeLog.length - 2000);
       }
     }
 

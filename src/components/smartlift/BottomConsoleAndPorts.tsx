@@ -62,12 +62,19 @@ export const BottomConsoleAndPorts: React.FC<BottomConsoleAndPortsProps> = ({
 
   const filteredPorts = (() => {
     const src = portFilter === 'all' ? portEvents : portChangeEvents;
+    // In "Cambios" and "IN" views, hide repetitive virtual clock ticks (18h/19h) so
+    // real buttons, sensors and actuator commands stay crystal-clear on screen.
+    // Switching to "Todos" reveals every raw IN/OUT including the virtual clock 18h.
+    const noClock =
+      portFilter === 'all'
+        ? src
+        : src.filter(e => e.port !== 0x18 && e.port !== 0x19);
     const list =
       portFilter === 'in'
-        ? src.filter(e => e.direction === 'IN')
+        ? noClock.filter(e => e.direction === 'IN')
         : portFilter === 'out'
-        ? src.filter(e => e.direction === 'OUT')
-        : src;
+        ? noClock.filter(e => e.direction === 'OUT')
+        : noClock;
     // Show most recent first for immediate classroom visibility
     return list.slice(-60).reverse();
   })();
