@@ -183,6 +183,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
             onRemovePassenger={id => smartLift.removePassenger(id)}
             onLoadScenario={sc => smartLift.loadScenario(sc)}
             onSelectFollowedPassenger={id => smartLift.setFollowedPassenger(id)}
+            onUnloadOnePassenger={() => smartLift.unloadOnePassenger()}
           />
         </div>
 
@@ -198,6 +199,9 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
               smartLift.setViewedHallFloor(floor);
               smartLift.setPerspective('hallway');
             }}
+            onSetFault={(type: FaultType, active: boolean, floor?: FloorNumber) =>
+              smartLift.setFault(type, active, floor)
+            }
           />
         </div>
 
@@ -214,6 +218,11 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
             onPressDoorOpen={() => smartLift.pressDoorOpenButton()}
             onPressDoorClose={() => smartLift.pressDoorCloseButton()}
             onPressAlarm={() => smartLift.pressCabinAlarmButton()}
+            onToggleEmergencyStop={() => smartLift.toggleEmergencyStop()}
+            onSetFault={(type: FaultType, active: boolean, floor?: FloorNumber) =>
+              smartLift.setFault(type, active, floor)
+            }
+            onUnloadOnePassenger={() => smartLift.unloadOnePassenger()}
           />
 
           <HardwarePanel
@@ -225,6 +234,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
             onToggleEmergencyStop={() => smartLift.toggleEmergencyStop()}
             onPressMaintenanceReset={() => smartLift.pressMaintenanceReset()}
             onToggleFan={() => smartLift.toggleFanRequest()}
+            onUnloadOnePassenger={() => smartLift.unloadOnePassenger()}
           />
         </div>
       </div>

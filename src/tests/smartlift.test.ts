@@ -330,4 +330,22 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
     expect(Math.abs(lift.getState().cabinPos - posBeforeReset)).toBeLessThan(0.35);
     expect(cpu.getScreenOutput()).toContain('RESET aceptado');
   });
+
+  it('triggers natural overload when 7 passengers board (>450 kg) and recovers when passengers step out', () => {
+    const { lift, cpu } = setupSmartLift();
+    lift.loadScenario('overload'); // 7 passengers on P2 (~512 kg > 450 kg)
+    runCycles(cpu, lift, 5.0);
+
+    const overloaded = lift.getState();
+    expect(overloaded.totalWeightKg).toBeGreaterThan(450);
+    expect(overloaded.displayOverload).toBe(true);
+    expect(overloaded.motorCommand).toBe(0);
+
+    // Unload two passengers naturally -> weight drops below 450 kg -> overload clears
+    lift.unloadOnePassenger();
+    lift.unloadOnePassenger();
+    runCycles(cpu, lift, 2.0);
+    expect(lift.getState().totalWeightKg).toBeLessThanOrEqual(450);
+    expect(lift.getState().displayOverload).toBe(false);
+  });
 });

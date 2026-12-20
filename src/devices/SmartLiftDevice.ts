@@ -22,6 +22,14 @@ export function formatFloorLabel(floor: number): string {
   return floor === 0 ? 'Planta Baja (PB)' : `Piso ${floor}`;
 }
 
+export const FLOOR_DIRECTORY: Record<FloorNumber, { code: string; area: string; wallTint: string }> = {
+  0: { code: 'PB', area: 'Recepción', wallTint: '#525660' },
+  1: { code: 'P1', area: 'Electrónica', wallTint: '#4d5563' },
+  2: { code: 'P2', area: 'Microprocesadores', wallTint: '#4f525d' },
+  3: { code: 'P3', area: 'Laboratorios', wallTint: '#4a555e' },
+  4: { code: 'P4', area: 'Dirección', wallTint: '#55515b' },
+};
+
 export type PassengerState =
   | 'walking'
   | 'waiting'
@@ -542,6 +550,26 @@ export class SmartLiftDevice implements VirtualIODevice {
     this.emit();
   }
 
+  /**
+   * Lets one passenger currently inside the cabin step out onto the current floor
+   * (ideal for naturally relieving an overload > 450 kg during a live demo).
+   */
+  public unloadOnePassenger(): boolean {
+    const insideIdx = [...this.state.passengers]
+      .reverse()
+      .findIndex(p => p.state === 'inside' || p.state === 'traveling');
+    if (insideIdx === -1) return false;
+    const realIdx = this.state.passengers.length - 1 - insideIdx;
+    const p = this.state.passengers[realIdx];
+    const currentFloor = Math.max(0, Math.min(4, Math.round(this.state.cabinPos))) as FloorNumber;
+    p.destFloor = currentFloor;
+    p.state = this.state.doorOpen >= 0.45 ? 'exiting' : 'arrived';
+    p.progress = this.state.doorOpen >= 0.45 ? 0 : 1;
+    this.recomputeDerived(this.state);
+    this.emit();
+    return true;
+  }
+
   public loadScenario(scenario: 'normal' | 'rush' | 'overload'): void {
     // Keep physical cabin position; replace passenger roster with a clean educational scenario
     this.state.passengers = [];
@@ -566,13 +594,24 @@ export class SmartLiftDevice implements VirtualIODevice {
       this.state.perspective = 'hallway';
       this.state.viewedHallFloor = 1;
     } else if (scenario === 'overload') {
-      // Spawn heavy group on current floor so they enter and exceed 450 kg
+      // Spawn 7 realistic passengers (~505 kg total > 450 kg) on current floor
+      // so the overload happens visibly and naturally through Port 14h-15h!
       const dest: FloorNumber = currentFloor === 4 ? 0 : 4;
-      const p1 = this.addPassenger('Jorge', 120, currentFloor, dest, true);
-      this.addPassenger('Roberto', 125, currentFloor, dest, false);
-      this.addPassenger('Andrés', 115, currentFloor, dest, false);
-      this.addPassenger('Camila', 110, currentFloor, dest, false);
-      this.state.followedPassengerId = p1.id;
+      const group: [string, number][] = [
+        ['Jorge', 78],
+        ['Roberto', 82],
+        ['Andrés', 74],
+        ['Camila', 64],
+        ['Valentina', 66],
+        ['Sebastián', 76],
+        ['Martín', 72],
+      ];
+      group.forEach(([name, kg], idx) => {
+        const p = this.addPassenger(name, kg, currentFloor, dest, idx === 0);
+        if (idx === 0) {
+          this.state.followedPassengerId = p.id;
+        }
+      });
       this.state.perspective = 'hallway';
       this.state.viewedHallFloor = currentFloor;
     }

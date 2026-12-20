@@ -64,6 +64,7 @@ interface SmartLiftTechTabsProps {
   onRemovePassenger: (id: number) => void;
   onLoadScenario: (scenario: 'normal' | 'rush' | 'overload') => void;
   onSelectFollowedPassenger: (id: number) => void;
+  onUnloadOnePassenger: () => void;
 }
 
 const PASSENGER_STATE_LABELS: Record<PassengerState, { text: string; cls: string }> = {
@@ -98,6 +99,7 @@ export const SmartLiftTechTabs: React.FC<SmartLiftTechTabsProps> = ({
   onRemovePassenger,
   onLoadScenario,
   onSelectFollowedPassenger,
+  onUnloadOnePassenger,
 }) => {
   const [activeTab, setActiveTab] = useState<TechTab>('memory');
   const [minimized, setMinimized] = useState(false);
@@ -498,9 +500,20 @@ export const SmartLiftTechTabs: React.FC<SmartLiftTechTabsProps> = ({
                     type="button"
                     onClick={() => onLoadScenario('overload')}
                     className="px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-[10px] font-bold"
+                    title="Agrega 7 pasajeros reales (>450 kg) en el piso actual para provocar sobrecarga natural"
                   >
-                    Sobrecarga
+                    Sobrecarga (7)
                   </button>
+                  {smartLiftState.overloadSensor &&
+                    smartLiftState.passengers.some(p => p.state === 'inside' || p.state === 'traveling') && (
+                      <button
+                        type="button"
+                        onClick={onUnloadOnePassenger}
+                        className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold"
+                      >
+                        Bajar 1
+                      </button>
+                    )}
                 </div>
               </div>
 

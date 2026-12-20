@@ -8,10 +8,11 @@ import React from 'react';
 import {
   SmartLiftState,
   FloorNumber,
+  FaultType,
   formatFloorName,
 } from '../../devices/SmartLiftDevice';
 import { PassengerFigure } from './PassengerFigure';
-import { Volume2, VolumeX, Building2 } from 'lucide-react';
+import { Volume2, VolumeX, Building2, Zap } from 'lucide-react';
 
 interface BuildingShaftViewProps {
   state: SmartLiftState;
@@ -20,6 +21,7 @@ interface BuildingShaftViewProps {
   onPressHallCall: (floor: FloorNumber, dir: 'up' | 'down') => void;
   onSelectPassenger: (id: number) => void;
   onSelectHallFloor: (floor: FloorNumber) => void;
+  onSetFault: (type: FaultType, active: boolean, floor?: FloorNumber) => void;
 }
 
 const FLOORS_TOP_DOWN: FloorNumber[] = [4, 3, 2, 1, 0];
@@ -46,6 +48,7 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
   onPressHallCall,
   onSelectPassenger,
   onSelectHallFloor,
+  onSetFault,
 }) => {
   // Position percentages inside the 5-floor shaft area (0 = PB bottom, 4 = Floor 4 top)
   const cabinBottomPct = (state.cabinPos / 5) * 100;
@@ -111,25 +114,44 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
         >
           {/* MACHINE ROOM TOP BAR (Motor + Pulley) */}
           <div className="h-[52px] bg-gradient-to-b from-[#3b4250] via-[#2b313d] to-[#1e232c] border-b-4 border-slate-500 dark:border-slate-600 relative flex items-center justify-between px-2 shrink-0">
-            {/* Machine room label & live display */}
-            <div className="flex items-center gap-2 z-10">
+            {/* Machine room label, live display & interactive 220V electrical breaker */}
+            <div className="flex items-center gap-1.5 z-10">
               <div className="px-1.5 py-0.5 rounded bg-black/80 border border-slate-600 font-mono text-[11px] font-bold text-emerald-400 shadow-inner flex items-center gap-1">
-                <span>{formatFloorName(state.displayFloor)}</span>
-                <span className={state.displayDirection !== 0 ? 'text-amber-400' : 'text-slate-500'}>
-                  {dirSymbol}
+                <span>{state.powerOk ? formatFloorName(state.displayFloor) : '--'}</span>
+                <span className={state.displayDirection !== 0 && state.powerOk ? 'text-amber-400' : 'text-slate-500'}>
+                  {state.powerOk ? dirSymbol : ''}
                 </span>
               </div>
-              <div className="text-[9px] font-mono text-slate-300 leading-tight hidden sm:block">
-                <div className="text-cyan-300 font-semibold">SALA DE MÁQUINAS</div>
-                <div className="text-slate-400">
-                  {state.motorCommand === 1 ? 'MOTOR ↑' : state.motorCommand === 2 ? 'MOTOR ↓' : 'MOTOR STOP'} ·{' '}
-                  {state.brakeApplied ? 'FRENO ON' : 'FRENO OFF'}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => onSetFault('power_cut', !state.faults.powerCut)}
+                title={
+                  state.powerOk
+                    ? 'Interruptor eléctrico 220V ON — Clic para simular corte eléctrico'
+                    : 'CORTE ELÉCTRICO ACTIVO — Clic para restaurar energía 220V'
+                }
+                className={`px-1.5 py-0.5 rounded border font-mono text-[9px] font-black flex items-center gap-0.5 transition-all active:scale-95 ${
+                  state.powerOk
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/30'
+                    : 'bg-rose-600 border-rose-300 text-white animate-pulse'
+                }`}
+              >
+                <Zap className="w-2.5 h-2.5" />
+                <span>{state.powerOk ? '220V' : 'OFF'}</span>
+              </button>
             </div>
 
-            {/* Industrial Blue Traction Motor + Spinning Yellow Pulley positioned directly above shaft */}
-            <div className="w-[46%] flex items-center justify-center relative h-full">
+            {/* Industrial Blue Traction Motor + Spinning Yellow Pulley (Clickable to simulate motor fault!) */}
+            <button
+              type="button"
+              onClick={() => onSetFault('motor_fault', !state.faults.motorFault)}
+              title={
+                state.faults.motorFault
+                  ? 'Fallo de motor activo (trabado) — Clic para reparar motor'
+                  : 'Motor de tracción operativo — Clic para simular fallo de motor'
+              }
+              className="w-[46%] flex items-center justify-center relative h-full cursor-pointer hover:brightness-110 transition"
+            >
               <svg width="86" height="46" viewBox="0 0 96 50" fill="none" className="drop-shadow-md">
                 {/* Base steel mount */}
                 <rect x="10" y="38" width="76" height="6" rx="1.5" fill="#475569" stroke="#1e293b" strokeWidth="1" />
@@ -167,7 +189,7 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
                   </linearGradient>
                 </defs>
               </svg>
-            </div>
+            </button>
           </div>
 
           {/* 5-STORY BUILDING + SHAFT CONTAINER */}
@@ -314,17 +336,21 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
                     style={{ bottom: `${bottomPct}%`, height: '20%' }}
                     className="absolute inset-x-0 border-t border-slate-600/35 pointer-events-none"
                   >
-                    {/* Magnetic Floor Position Sensor Indicator */}
-                    <div
-                      className={`absolute left-1 bottom-2 w-2 h-2 rounded-full border ${
+                    {/* Magnetic Floor Position Sensor Indicator (Clickable to toggle floor sensor fault!) */}
+                    <button
+                      type="button"
+                      onClick={() => onSetFault('floor_sensor', !sensorFault, floor)}
+                      className={`pointer-events-auto absolute left-0.5 bottom-1.5 w-3 h-3 rounded-full border flex items-center justify-center text-[7px] font-black transition-transform hover:scale-125 ${
                         sensorFault
-                          ? 'bg-rose-600 border-rose-300 animate-pulse'
+                          ? 'bg-rose-600 border-rose-200 text-white animate-pulse'
                           : sensorActive
                           ? 'bg-emerald-400 border-emerald-200 shadow-[0_0_8px_rgba(52,211,153,0.95)]'
-                          : 'bg-slate-700 border-slate-500'
+                          : 'bg-slate-700 border-slate-500 hover:border-cyan-400'
                       }`}
-                      title={`Sensor piso ${formatFloorName(floor)}: ${sensorFault ? 'AVERIADO' : sensorActive ? 'DETECTANDO' : 'Operativo'}`}
-                    />
+                      title={`Sensor piso ${formatFloorName(floor)}: ${sensorFault ? 'AVERIADO (clic para reparar)' : sensorActive ? 'DETECTANDO (clic para simular avería)' : 'Operativo (clic para simular avería)'}`}
+                    >
+                      {sensorFault ? '✕' : ''}
+                    </button>
                   </div>
                 );
               })}

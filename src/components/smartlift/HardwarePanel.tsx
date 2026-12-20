@@ -20,6 +20,7 @@ interface HardwarePanelProps {
   onToggleEmergencyStop: () => void;
   onPressMaintenanceReset: () => void;
   onToggleFan: () => void;
+  onUnloadOnePassenger: () => void;
 }
 
 const FLOORS: FloorNumber[] = [0, 1, 2, 3, 4];
@@ -43,6 +44,7 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
   onToggleEmergencyStop,
   onPressMaintenanceReset,
   onToggleFan,
+  onUnloadOnePassenger,
 }) => {
   const [selectedFault, setSelectedFault] = useState<FaultType>('none');
   const [selectedFloor, setSelectedFloor] = useState<FloorNumber>(3);
@@ -205,10 +207,35 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
                 {renderLed(doorSensorFaulted ? 'fault' : state.doorOpenSensor || state.doorClosedSensor ? 'detecting' : 'warn')}
                 <span>Puerta:</span>
               </span>
-              <span className={`font-mono font-bold ${doorSensorFaulted ? 'text-rose-500' : 'text-slate-900 dark:text-slate-100'}`}>
-                {state.doorStatusLabel}
-                {doorSensorFaulted ? ' (Sens.✕)' : ''}
-              </span>
+              <div className="flex items-center gap-1">
+                <span className={`font-mono font-bold ${doorSensorFaulted ? 'text-rose-500' : 'text-slate-900 dark:text-slate-100'}`}>
+                  {state.doorStatusLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSetFault('door_open_sensor', !state.faults.doorOpenSensorDisabled)}
+                  title="Sensor Puerta Abierta (16h b0) — Clic para simular falla"
+                  className={`px-1 rounded text-[8.5px] font-mono font-bold border ${
+                    state.faults.doorOpenSensorDisabled
+                      ? 'bg-rose-600 text-white border-rose-300'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-rose-400'
+                  }`}
+                >
+                  PA{state.faults.doorOpenSensorDisabled ? '✕' : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetFault('door_closed_sensor', !state.faults.doorClosedSensorDisabled)}
+                  title="Sensor Puerta Cerrada (16h b1) — Clic para simular falla"
+                  className={`px-1 rounded text-[8.5px] font-mono font-bold border ${
+                    state.faults.doorClosedSensorDisabled
+                      ? 'bg-rose-600 text-white border-rose-300'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-rose-400'
+                  }`}
+                >
+                  PC{state.faults.doorClosedSensorDisabled ? '✕' : ''}
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-1">
@@ -236,13 +263,26 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
                   {renderLed(state.overloadSensor ? 'fault' : 'detecting')}
                   <span>Carga:</span>
                 </span>
-                <span
-                  className={`font-mono font-bold ${
-                    state.overloadSensor ? 'text-rose-500 animate-pulse' : 'text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {state.totalWeightKg} / {SMARTLIFT_MAX_CAPACITY_KG} kg ({state.capacityPercent}%)
-                </span>
+                <div className="flex items-center gap-1">
+                  <span
+                    className={`font-mono font-bold ${
+                      state.overloadSensor ? 'text-rose-500 animate-pulse' : 'text-slate-900 dark:text-slate-100'
+                    }`}
+                  >
+                    {state.totalWeightKg}/{SMARTLIFT_MAX_CAPACITY_KG} kg ({state.capacityPercent}%)
+                  </span>
+                  {state.overloadSensor &&
+                    state.passengers.some(p => p.state === 'inside' || p.state === 'traveling') && (
+                      <button
+                        type="button"
+                        onClick={onUnloadOnePassenger}
+                        className="px-1 py-0 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[8.5px] font-bold"
+                        title="Bajar 1 pasajero para aliviar sobrecarga"
+                      >
+                        -1
+                      </button>
+                    )}
+                </div>
               </div>
               <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div
@@ -329,17 +369,19 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
               <span className="truncate">{state.alarmActive ? 'Alarma!' : 'Alarma'}</span>
             </div>
 
-            <div
-              title="Alimentación eléctrica (IN 17h bit 1)"
-              className={`px-1.5 py-0.5 rounded border flex items-center gap-1 ${
+            <button
+              type="button"
+              onClick={() => onSetFault('power_cut', !state.faults.powerCut)}
+              title="Alimentación eléctrica (IN 17h bit 1) — Clic para simular corte eléctrico / restaurar 220V"
+              className={`px-1.5 py-0.5 rounded border flex items-center gap-1 transition-colors ${
                 state.powerOk
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-rose-500/20 border-rose-500/50 text-rose-600 dark:text-rose-300 font-bold'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:border-rose-400'
+                  : 'bg-rose-500/20 border-rose-500/50 text-rose-600 dark:text-rose-300 font-bold animate-pulse'
               }`}
             >
               <Zap className="w-2.5 h-2.5 shrink-0" />
               <span>{state.powerOk ? '220V OK' : 'SIN LUZ'}</span>
-            </div>
+            </button>
 
             <div
               title="Finales de carrera superior (16h b4) e inferior (16h b5)"
@@ -367,8 +409,21 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
 
         {/* RIGHT 5 COLS: Motor Graphic + Fault Simulator + STOP & RESET */}
         <div className="col-span-5 flex flex-col gap-2">
-          {/* Animated Industrial Blue Electric Motor + Yellow Pulley */}
-          <div className="bg-slate-50 dark:bg-[#080f1d] border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 flex flex-col items-center">
+          {/* Animated Industrial Blue Electric Motor + Yellow Pulley (Clickable to simulate motor fault!) */}
+          <button
+            type="button"
+            onClick={() => onSetFault('motor_fault', !state.faults.motorFault)}
+            title={
+              state.faults.motorFault
+                ? 'Fallo de motor activo — Clic para reparar motor'
+                : 'Clic sobre el motor para simular fallo mecánico/eléctrico del motor'
+            }
+            className={`w-full bg-slate-50 dark:bg-[#080f1d] border rounded-lg p-1.5 flex flex-col items-center cursor-pointer transition-colors ${
+              state.faults.motorFault
+                ? 'border-rose-500/70 bg-rose-500/5'
+                : 'border-slate-200 dark:border-slate-800 hover:border-cyan-500/50'
+            }`}
+          >
             <svg width="108" height="58" viewBox="0 0 116 62" fill="none" className="drop-shadow">
               <rect x="8" y="48" width="98" height="7" rx="2" fill="#475569" stroke="#1e293b" strokeWidth="1" />
               {/* Motor legs */}
@@ -406,14 +461,16 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
                 </linearGradient>
               </defs>
             </svg>
-            <span className="text-[9px] font-mono text-slate-500 dark:text-slate-400">
-              {state.motorCommand === 1
+            <span className={`text-[9px] font-mono ${state.faults.motorFault ? 'text-rose-500 font-bold' : 'text-slate-500 dark:text-slate-400'}`}>
+              {state.faults.motorFault
+                ? '✕ Motor averiado (clic reparar)'
+                : state.motorCommand === 1
                 ? '▲ Giro horario (Subir)'
                 : state.motorCommand === 2
                 ? '▼ Giro antihorario (Bajar)'
-                : '● Motor en reposo'}
+                : '● Motor en reposo (clic falla)'}
             </span>
-          </div>
+          </button>
 
           {/* Fault Simulator Controls matching reference image */}
           <div className="bg-slate-50 dark:bg-[#080f1d] border border-slate-200 dark:border-slate-800 rounded-lg p-2 flex flex-col gap-1.5">
