@@ -217,6 +217,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
             onSetFault={(type: FaultType, active: boolean, floor?: FloorNumber) =>
               smartLift.setFault(type, active, floor)
             }
+            onAddQuickPassenger={() => smartLift.addQuickPassengerAtCurrentFloor()}
             onUnloadOnePassenger={() => smartLift.unloadOnePassenger()}
           />
 
@@ -229,6 +230,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
             onToggleEmergencyStop={() => smartLift.toggleEmergencyStop()}
             onPressMaintenanceReset={() => smartLift.pressMaintenanceReset()}
             onToggleFan={() => smartLift.toggleFanRequest()}
+            onAddQuickPassenger={() => smartLift.addQuickPassengerAtCurrentFloor()}
             onUnloadOnePassenger={() => smartLift.unloadOnePassenger()}
           />
         </div>

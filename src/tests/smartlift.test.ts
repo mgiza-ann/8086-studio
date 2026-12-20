@@ -348,4 +348,22 @@ describe('SmartLift 8086 — Real Assembly Controller (ascensor.asm)', () => {
     expect(lift.getState().totalWeightKg).toBeLessThanOrEqual(450);
     expect(lift.getState().displayOverload).toBe(false);
   });
+
+  it('allows clicking + Persona repeatedly with unique names until crossing 450 kg overload', () => {
+    const { lift, cpu } = setupSmartLift();
+    // Initially 150 kg (Carlos + Lucía). Add 5 more unique named passengers via + Persona
+    const addedNames = new Set<string>();
+    for (let i = 0; i < 5; i++) {
+      const p = lift.addQuickPassengerAtCurrentFloor();
+      addedNames.add(p.name);
+    }
+    expect(addedNames.size).toBe(5);
+
+    runCycles(cpu, lift, 4.0);
+    const st = lift.getState();
+    expect(st.totalWeightKg).toBeGreaterThan(450);
+    expect(st.displayOverload).toBe(true);
+    expect(st.alarmActive).toBe(true);
+    expect(st.motorCommand).toBe(0);
+  });
 });

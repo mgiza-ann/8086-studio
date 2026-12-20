@@ -29,6 +29,7 @@ import {
   X,
   OctagonAlert,
   Briefcase,
+  UserPlus,
   UserMinus,
 } from 'lucide-react';
 
@@ -45,6 +46,7 @@ interface PassengerPerspectiveViewProps {
   onPressAlarm: () => void;
   onToggleEmergencyStop: () => void;
   onSetFault: (type: FaultType, active: boolean, floor?: FloorNumber) => void;
+  onAddQuickPassenger: () => void;
   onUnloadOnePassenger: () => void;
 }
 
@@ -104,6 +106,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
   onPressAlarm,
   onToggleEmergencyStop,
   onSetFault,
+  onAddQuickPassenger,
   onUnloadOnePassenger,
 }) => {
   const [expandedModal, setExpandedModal] = useState(false);
@@ -556,13 +559,13 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           </div>
         </div>
 
-        {/* Bottom Cabin HUD: Weight + Overload Unload Quick Action */}
-        <div className="absolute bottom-1 left-2 right-2 z-30 flex items-center justify-between gap-1 text-[9px] font-mono pointer-events-none">
+        {/* Bottom Cabin HUD: Weight + One-Click + Subir / - Bajar persona for natural overload testing */}
+        <div className="absolute bottom-1.5 left-2 right-2 z-30 flex items-center justify-between gap-1 text-[9px] font-mono pointer-events-none">
           <div
             className={`px-1.5 py-0.5 rounded flex items-center gap-1 shadow ${
               state.overloadSensor
                 ? 'bg-rose-600 text-white font-bold animate-pulse'
-                : 'bg-slate-900/75 text-slate-100'
+                : 'bg-slate-900/80 text-slate-100'
             }`}
           >
             {state.overloadSensor && <AlertTriangle className="w-3 h-3" />}
@@ -571,17 +574,33 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
             </span>
           </div>
 
-          {state.overloadSensor && passengersInside.length > 0 && (
+          <div className="flex items-center gap-1 pointer-events-auto">
             <button
               type="button"
-              onClick={onUnloadOnePassenger}
-              className="pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-sans font-bold text-[9px] shadow"
-              title="Hacer bajar 1 pasajero de la cabina para reducir la carga por debajo de 450 kg"
+              onClick={onAddQuickPassenger}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-sans font-bold text-[9px] shadow transition-colors"
+              title="Subir 1 persona más en este piso (haz varios clics para llegar al umbral >450 kg y probar sobrecarga)"
             >
-              <UserMinus className="w-3 h-3" />
-              <span>Bajar 1</span>
+              <UserPlus className="w-2.5 h-2.5" />
+              <span>+ Persona</span>
             </button>
-          )}
+
+            {passengersInside.length > 0 && (
+              <button
+                type="button"
+                onClick={onUnloadOnePassenger}
+                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-sans font-bold text-[9px] shadow transition-colors ${
+                  state.overloadSensor
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-slate-800/85 hover:bg-slate-700 text-slate-200 border border-slate-600'
+                }`}
+                title="Hacer bajar 1 pasajero de la cabina"
+              >
+                <UserMinus className="w-2.5 h-2.5" />
+                <span>-1</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -752,8 +771,8 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
                 </svg>
 
                 {/* Passengers physically inside the cabin visible through open doors */}
-                <div className="absolute inset-x-0 bottom-2 flex items-end justify-center -space-x-2 pointer-events-auto">
-                  {passengersInside.slice(0, 4).map(p => (
+                <div className={`absolute inset-x-0 bottom-2 flex items-end justify-center ${passengersInside.length > 4 ? '-space-x-3.5' : '-space-x-2'} pointer-events-auto`}>
+                  {passengersInside.slice(0, 7).map(p => (
                     <div key={p.id} style={{ transform: 'scale(0.76)', transformOrigin: 'bottom center' }}>
                       <PassengerFigure
                         passenger={p}

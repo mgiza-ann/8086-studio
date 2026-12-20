@@ -511,9 +511,9 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
                   {/* Rear Interior Handrail */}
                   <div className="absolute bottom-[40%] inset-x-1.5 h-[2px] bg-gradient-to-b from-white to-slate-500 shadow-sm pointer-events-none" />
 
-                  {/* Passengers inside the cabin */}
-                  <div className="relative z-10 flex items-end justify-center -space-x-1.5 pb-0.5">
-                    {passengersInside.slice(0, 4).map(p => (
+                  {/* Passengers inside the cabin (crowds visibly as more passengers board!) */}
+                  <div className={`relative z-10 flex items-end justify-center ${passengersInside.length > 3 ? '-space-x-3' : '-space-x-1.5'} pb-0.5`}>
+                    {passengersInside.slice(0, 7).map(p => (
                       <PassengerFigure
                         key={p.id}
                         passenger={p}

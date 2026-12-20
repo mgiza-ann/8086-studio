@@ -21,6 +21,7 @@ interface HardwarePanelProps {
   onToggleEmergencyStop: () => void;
   onPressMaintenanceReset: () => void;
   onToggleFan: () => void;
+  onAddQuickPassenger: () => void;
   onUnloadOnePassenger: () => void;
 }
 
@@ -45,6 +46,7 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
   onToggleEmergencyStop,
   onPressMaintenanceReset,
   onToggleFan,
+  onAddQuickPassenger,
   onUnloadOnePassenger,
 }) => {
   const [selectedFault, setSelectedFault] = useState<FaultType>('none');
@@ -204,19 +206,28 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = ({
               <span className="text-slate-500 dark:text-slate-400">Carga (14h):</span>
               <div className="flex items-center gap-1">
                 <span className={`font-mono font-bold ${state.overloadSensor ? 'text-rose-500 animate-pulse' : 'text-slate-900 dark:text-slate-100'}`}>
-                  {state.totalWeightKg}/{SMARTLIFT_MAX_CAPACITY_KG} kg ({state.capacityPercent}%)
+                  {state.totalWeightKg}/{SMARTLIFT_MAX_CAPACITY_KG} kg
                 </span>
-                {state.overloadSensor &&
-                  state.passengers.some(p => p.state === 'inside' || p.state === 'traveling') && (
-                    <button
-                      type="button"
-                      onClick={onUnloadOnePassenger}
-                      className="px-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[8.5px] font-bold"
-                      title="Bajar 1 pasajero para reducir carga"
-                    >
-                      -1
-                    </button>
-                  )}
+                <button
+                  type="button"
+                  onClick={onAddQuickPassenger}
+                  className="px-1.5 py-0 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[8.5px] font-bold"
+                  title="Subir 1 persona más (clic repetido para probar umbral de sobrecarga >450 kg)"
+                >
+                  +1
+                </button>
+                {state.passengers.some(p => p.state === 'inside' || p.state === 'traveling') && (
+                  <button
+                    type="button"
+                    onClick={onUnloadOnePassenger}
+                    className={`px-1 py-0 rounded text-white text-[8.5px] font-bold ${
+                      state.overloadSensor ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-slate-600 hover:bg-slate-500'
+                    }`}
+                    title="Bajar 1 pasajero para reducir carga"
+                  >
+                    -1
+                  </button>
+                )}
               </div>
             </div>
             <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">

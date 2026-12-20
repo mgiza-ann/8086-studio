@@ -188,6 +188,21 @@ export const PORT_MAP = {
 
 export type SmartLiftListener = (state: SmartLiftState, event?: SmartLiftPerspectiveEvent) => void;
 
+const QUICK_PASSENGER_ROSTER: [string, number][] = [
+  ['Ana', 68],
+  ['Mateo', 82],
+  ['Sofía', 64],
+  ['Diego', 78],
+  ['Valeria', 62],
+  ['Sebastián', 84],
+  ['Camila', 66],
+  ['Martín', 76],
+  ['Isabella', 60],
+  ['Lucas', 80],
+  ['Paula', 65],
+  ['Gabriel', 85],
+];
+
 export class SmartLiftDevice implements VirtualIODevice {
   public readonly id = 'smartlift-8086';
   public readonly name = 'SmartLift 8086';
@@ -548,6 +563,42 @@ export class SmartLiftDevice implements VirtualIODevice {
     this.state.passengers = this.state.passengers.filter(p => p.state !== 'arrived');
     this.recomputeDerived(this.state);
     this.emit();
+  }
+
+  /**
+   * Adds one realistic named passenger on the cabin's current floor so the user can
+   * click repeatedly to watch passengers board one-by-one until crossing 450 kg (overload).
+   */
+  public addQuickPassengerAtCurrentFloor(): Passenger {
+    const prevPerspective = this.state.perspective;
+    const prevFollowed = this.state.followedPassengerId;
+    const currentFloor = Math.max(0, Math.min(4, Math.round(this.state.cabinPos))) as FloorNumber;
+    const destFloor: FloorNumber = currentFloor === 4 ? 0 : ((currentFloor + 1) as FloorNumber);
+    const idx = (this.state.nextPassengerId - 1) % QUICK_PASSENGER_ROSTER.length;
+    const [name, weight] = QUICK_PASSENGER_ROSTER[idx];
+
+    const p = this.addPassenger(name, weight, currentFloor, destFloor, false);
+    // Preserve active perspective so user can watch people board from Cabina OR Pasillo without camera jump
+    this.state.perspective = prevPerspective;
+    this.state.followedPassengerId = prevFollowed;
+    if (this.state.doorOpen >= 0.65 && Math.abs(this.state.velocity) < 0.02) {
+      p.state = 'entering';
+      p.progress = 0.25;
+      p.hasPressedHallCall = true;
+    } else {
+      // Waiting right at the elevator door & immediately presses hall call button so 8086 opens doors
+      p.state = 'waiting';
+      p.progress = 0;
+      p.hasPressedHallCall = true;
+      if (destFloor > currentFloor) {
+        this.state.hallUpMask |= 1 << currentFloor;
+      } else {
+        this.state.hallDownMask |= 1 << currentFloor;
+      }
+    }
+    this.recomputeDerived(this.state);
+    this.emit();
+    return p;
   }
 
   /**
