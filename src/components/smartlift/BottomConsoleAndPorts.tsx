@@ -142,7 +142,7 @@ export const BottomConsoleAndPorts: React.FC<BottomConsoleAndPortsProps> = ({
         </div>
 
         {!collapsed && (
-          <div className="flex flex-col h-[138px]">
+          <div className="flex flex-col h-[126px]">
             {consoleTab === 'ascii' ? (
               <>
                 <div className="flex-1 overflow-y-auto p-2 bg-slate-950 text-emerald-400 font-mono text-[11px] leading-relaxed">
@@ -257,18 +257,15 @@ export const BottomConsoleAndPorts: React.FC<BottomConsoleAndPortsProps> = ({
         </div>
 
         {!collapsed && (
-          <div ref={portTableRef} className="h-[138px] overflow-auto bg-white dark:bg-[#080e1a]">
+          <div ref={portTableRef} className="h-[126px] overflow-auto bg-white dark:bg-[#080e1a]">
             <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-              <thead className="sticky top-0 bg-slate-100 dark:bg-[#0e1a2e] text-slate-500 dark:text-slate-400 text-[10px] border-b border-slate-200 dark:border-slate-800">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-[#0e1a2e] text-slate-500 dark:text-slate-400 text-[10px] border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="px-2 py-1">Paso</th>
-                  <th className="px-2 py-1">Opcode</th>
+                  <th className="px-2.5 py-1">Opcode</th>
                   <th className="px-2 py-1">Puerto</th>
                   <th className="px-2 py-1">Hex</th>
-                  <th className="px-1.5 py-1">Dec</th>
                   <th className="px-2 py-1">Binario</th>
-                  <th className="px-2 py-1">Componente</th>
-                  <th className="px-2 py-1">Significado (SmartLift)</th>
+                  <th className="px-2.5 py-1">Significado (SmartLift)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -282,11 +279,10 @@ export const BottomConsoleAndPorts: React.FC<BottomConsoleAndPortsProps> = ({
                   return (
                     <tr
                       key={ev.id}
-                      title={`Instrucción ejecutada: ${ev.instructionText}`}
+                      title={`Paso #${ev.stepNumber} · ${ev.instructionText} · Dec: ${ev.value} · Componente: ${ev.component}`}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="px-2 py-1 text-slate-400 whitespace-nowrap">#{ev.stepNumber}</td>
-                      <td className="px-2 py-1 whitespace-nowrap">
+                      <td className="px-2.5 py-1 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1 font-bold ${
                             isIn
@@ -304,16 +300,10 @@ export const BottomConsoleAndPorts: React.FC<BottomConsoleAndPortsProps> = ({
                       <td className="px-2 py-1 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {hexStr}
                       </td>
-                      <td className="px-1.5 py-1 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {ev.value}
-                      </td>
                       <td className="px-2 py-1 text-slate-600 dark:text-slate-300 whitespace-nowrap text-[10px]">
                         {formatBinGrouped(ev.value, ev.width)}
                       </td>
-                      <td className="px-2 py-1 font-sans font-semibold text-cyan-700 dark:text-cyan-300 whitespace-nowrap">
-                        {ev.component}
-                      </td>
-                      <td className="px-2 py-1 font-sans text-slate-700 dark:text-slate-300">
+                      <td className="px-2.5 py-1 font-sans text-slate-700 dark:text-slate-300">
                         {ev.description}
                       </td>
                     </tr>
@@ -321,7 +311,7 @@ export const BottomConsoleAndPorts: React.FC<BottomConsoleAndPortsProps> = ({
                 })}
                 {filteredPorts.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="p-4 text-center text-slate-400 font-sans italic">
+                    <td colSpan={5} className="p-4 text-center text-slate-400 font-sans italic">
                       Aún no se han ejecutado instrucciones IN u OUT. Pulsa «Ejecutar» o «Paso» para observar la comunicación real del Intel 8086.
                     </td>
                   </tr>

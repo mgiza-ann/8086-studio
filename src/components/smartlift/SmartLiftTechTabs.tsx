@@ -101,8 +101,8 @@ export const SmartLiftTechTabs: React.FC<SmartLiftTechTabsProps> = ({
   onSelectFollowedPassenger,
   onUnloadOnePassenger,
 }) => {
-  const [activeTab, setActiveTab] = useState<TechTab>('memory');
-  const [minimized, setMinimized] = useState(false);
+  const [activeTab, setActiveTab] = useState<TechTab>('passengers');
+  const [minimized, setMinimized] = useState(true);
   const [fullMemoryView, setFullMemoryView] = useState(false);
 
   // Add passenger form state

@@ -201,11 +201,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onStop}
-              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/20 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+              className="p-1.5 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/20 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100"
               title="Detener ejecución (HLT)"
             >
-              <Square className="w-2.5 h-2.5 text-rose-500 fill-current" />
-              <span className="hidden lg:inline">Detener</span>
+              <Square className="w-3 h-3 text-rose-500 fill-current" />
             </button>
 
             <button

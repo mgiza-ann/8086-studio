@@ -154,8 +154,9 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
   const renderViewport = (large: boolean) => (
     <div
       className={`relative overflow-hidden bg-slate-950 select-none ${
-        large ? 'h-[470px] w-full rounded-b-xl' : 'h-[248px]'
+        large ? 'h-[490px] w-full rounded-b-xl' : 'h-[320px]'
       }`}
+      style={{ perspective: '900px' }}
     >
       {/* ================================================================= */}
       {/* VIEW 1: CABINA (INTERIOR — 1-Point Perspective matching Image 1)  */}
@@ -401,37 +402,13 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
             />
           </div>
 
-          {/* CLICKABLE DOOR HEADER SENSORS (PA = Puerta Abierta, PC = Puerta Cerrada) */}
-          <div className="absolute top-1 inset-x-1.5 z-30 flex items-center justify-between pointer-events-auto">
-            <button
-              type="button"
-              onClick={() => onSetFault('door_open_sensor', !state.faults.doorOpenSensorDisabled)}
-              title="Sensor Puerta Abierta (16h bit 0) — Clic para simular avería/reparar"
-              className={`px-1 py-0 rounded text-[7.5px] font-mono font-bold border transition-colors ${
-                state.faults.doorOpenSensorDisabled
-                  ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
-                  : state.doorOpenSensor
-                  ? 'bg-emerald-500/90 text-slate-950 border-emerald-200'
-                  : 'bg-slate-900/65 text-slate-300 border-slate-600/70 hover:bg-slate-800'
-              }`}
-            >
-              PA{state.faults.doorOpenSensorDisabled ? '✕' : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => onSetFault('door_closed_sensor', !state.faults.doorClosedSensorDisabled)}
-              title="Sensor Puerta Cerrada (16h bit 1) — Clic para simular avería/reparar"
-              className={`px-1 py-0 rounded text-[7.5px] font-mono font-bold border transition-colors ${
-                state.faults.doorClosedSensorDisabled
-                  ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
-                  : state.doorClosedSensor
-                  ? 'bg-emerald-500/90 text-slate-950 border-emerald-200'
-                  : 'bg-slate-900/65 text-slate-300 border-slate-600/70 hover:bg-slate-800'
-              }`}
-            >
-              PC{state.faults.doorClosedSensorDisabled ? '✕' : ''}
-            </button>
-          </div>
+          {/* Ambient Occlusion & 3D Depth Frame Shadow on Doorway */}
+          <div
+            className="absolute inset-0 z-25 pointer-events-none"
+            style={{
+              boxShadow: 'inset 0 8px 14px rgba(0,0,0,0.28), inset 6px 0 10px rgba(0,0,0,0.18), inset -6px 0 10px rgba(0,0,0,0.18)',
+            }}
+          />
 
           {/* INTERACTIVE THRESHOLD OBSTACLE (SUITCASE + RED PHOTOCELL BEAM) */}
           <button
@@ -460,45 +437,45 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           </button>
         </div>
 
-        {/* EMBEDDED BRUSHED-STEEL CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL (Image 1!) */}
+        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL (Image 1!) */}
         <div
-          className="absolute z-30 rounded-md border-2 border-slate-500/90 shadow-lg flex flex-col items-center justify-between"
+          className="absolute z-30 rounded-md border-2 border-slate-400/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),2px_5px_12px_rgba(0,0,0,0.45)] flex flex-col items-center justify-between"
           style={{
-            left: '67.5%',
-            width: large ? '19.5%' : '20.5%',
-            top: large ? '22%' : '14%',
-            bottom: large ? '22%' : '15%',
-            padding: large ? '8px 6px' : '4px 3px',
-            background: 'linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 45%, #94a3b8 100%)',
+            left: '67.2%',
+            width: large ? '19.5%' : '21%',
+            top: large ? '20%' : '15%',
+            bottom: large ? '20%' : '15%',
+            padding: large ? '9px 7px' : '6px 5px',
+            background: 'linear-gradient(165deg, #f1f5f9 0%, #cbd5e1 48%, #94a3b8 100%)',
           }}
         >
           {/* Black Digital Floor LED Display (Port 22h) */}
-          <div className="w-full bg-[#0a0f14] border border-slate-700 rounded py-0.5 px-1 flex flex-col items-center shadow-inner">
+          <div className="w-full bg-[#070b10] border border-slate-600 rounded py-1 px-1 flex flex-col items-center shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]">
             <div className="flex items-center justify-center gap-1 leading-none">
               {state.powerOk && dirSymbol && (
-                <span className="text-[9px] text-emerald-400 font-bold">{dirSymbol}</span>
+                <span className="text-[10px] text-emerald-400 font-bold">{dirSymbol}</span>
               )}
               <span
-                className={`font-mono ${large ? 'text-base' : 'text-xs'} font-black ${
+                className={`font-mono ${large ? 'text-lg' : 'text-sm'} font-black ${
                   !state.powerOk
                     ? 'text-slate-700'
                     : state.displayFault || state.displayOverload
                     ? 'text-rose-400 animate-pulse'
-                    : 'text-emerald-400 drop-shadow-[0_0_5px_rgba(52,211,153,0.9)]'
+                    : 'text-emerald-400 drop-shadow-[0_0_7px_rgba(52,211,153,0.95)]'
                 }`}
               >
                 {!state.powerOk ? '--' : displayFloorCode}
               </span>
             </div>
             {(state.displayOverload || state.displayFault) && state.powerOk && (
-              <span className="text-[6.5px] font-mono font-bold text-rose-400 uppercase leading-none mt-0.5">
+              <span className="text-[7px] font-mono font-bold text-rose-400 uppercase leading-none mt-0.5">
                 {state.displayOverload ? 'SOBRECARGA' : 'FALLA'}
               </span>
             )}
           </div>
 
-          {/* 2-Column Round Metallic Floor Buttons (4,3,2,1,PB -> Port 10h) */}
-          <div className={`grid grid-cols-2 ${large ? 'gap-1.5' : 'gap-0.5'} my-0.5`}>
+          {/* 2-Column 3D Embossed Metallic Round Floor Buttons (4,3,2,1,PB -> Port 10h) */}
+          <div className={`grid grid-cols-2 ${large ? 'gap-2' : 'gap-1'} my-1`}>
             {CABIN_BUTTON_FLOORS.map(floor => {
               const isSelected = (state.cabinButtonsMask & (1 << floor)) !== 0;
               const isHere = currentCabinFloor === floor;
@@ -509,15 +486,15 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
                   onClick={() => onPressCabinButton(floor)}
                   title={`Ir a ${formatFloorName(floor)} (Puerto 10h bit ${floor})`}
                   className={`${
-                    large ? 'w-7 h-7 text-[10px]' : 'w-5 h-5 text-[8.5px]'
-                  } rounded-full font-mono font-black flex items-center justify-center border transition-all active:scale-90 ${
+                    large ? 'w-8 h-8 text-[11px]' : 'w-6 h-6 text-[9.5px]'
+                  } rounded-full font-mono font-black flex items-center justify-center border-2 transition-all active:scale-90 ${
                     floor === 0 ? 'col-span-2 mx-auto' : ''
                   } ${
                     isSelected
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-200 shadow-[0_0_8px_rgba(52,211,153,0.95)]'
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_10px_rgba(52,211,153,0.95),inset_0_1px_2px_rgba(255,255,255,0.9)]'
                       : isHere
-                      ? 'bg-gradient-to-b from-white to-slate-300 text-slate-900 border-emerald-500'
-                      : 'bg-gradient-to-b from-slate-100 to-slate-400 text-slate-900 border-slate-600 hover:from-white'
+                      ? 'bg-gradient-to-b from-white to-slate-300 text-slate-900 border-emerald-500 shadow-[0_2px_4px_rgba(0,0,0,0.35)]'
+                      : 'bg-gradient-to-b from-white via-slate-200 to-slate-400 text-slate-900 border-slate-500 shadow-[0_2px_4px_rgba(0,0,0,0.35)] hover:from-white'
                   }`}
                 >
                   {formatFloorName(floor)}

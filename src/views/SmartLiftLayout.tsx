@@ -123,44 +123,39 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
 
   return (
     <div className="max-w-[1680px] mx-auto px-2 sm:px-3 py-2 flex flex-col gap-2 font-sans">
-      {/* MAIN 3-COLUMN WORKSPACE: ~45% LEFT | ~25% CENTER | ~30% RIGHT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,45fr)_minmax(0,25fr)_minmax(0,30fr)] gap-2 items-stretch">
-        {/* ==================== LEFT COLUMN (~45%): ASM + REGISTERS + TECH TABS ==================== */}
+      {/* MAIN 3-COLUMN WORKSPACE: ~36% CPU (LEFT) | ~30% 3D BUILDING (CENTER) | ~34% 3D PERSPECTIVE + HARDWARE (RIGHT) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,36fr)_minmax(0,30fr)_minmax(0,34fr)] gap-2.5 items-stretch">
+        {/* ==================== LEFT COLUMN (~36%): ASM + REGISTERS/FLAGS + COLLAPSIBLE TECH TABS ==================== */}
         <div className="flex flex-col gap-2 min-w-0">
-          {/* Top split: Editor ASM (57%) + Registers & FLAGS (43%) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-2 h-auto xl:h-[312px]">
-            <div className="xl:col-span-7 min-h-[260px] xl:min-h-0 h-full">
-              <AsmEditor
-                code={code}
-                executedLine={executedLine}
-                nextLine={nextLine}
-                selectedLine={selectedLine}
-                nextInstructionText={nextInstructionText}
-                lastStep={lastStep}
-                validationErrors={validationErrors}
-                theme={theme}
-                isMobile={isMobile}
-                compact
-                programTitle="Editor ASM (Intel 8086) — ascensor.asm"
-                exportFileName="ascensor.asm"
-                onCodeChange={onCodeChange}
-                onSelectLine={onSelectLine}
-                onOpenExamples={onOpenExamples}
-                onClear={onClearCode}
-              />
-            </div>
-
-            <div className="xl:col-span-5 h-full">
-              <CompactRegistersPanel
-                registers={registers}
-                flags={flags}
-                radix={radix}
-                onRadixChange={onRadixChange}
-              />
-            </div>
+          <div className="flex-1 min-h-[250px]">
+            <AsmEditor
+              code={code}
+              executedLine={executedLine}
+              nextLine={nextLine}
+              selectedLine={selectedLine}
+              nextInstructionText={nextInstructionText}
+              lastStep={lastStep}
+              validationErrors={validationErrors}
+              theme={theme}
+              isMobile={isMobile}
+              compact
+              programTitle="Editor ASM (Intel 8086) — ascensor.asm"
+              exportFileName="ascensor.asm"
+              onCodeChange={onCodeChange}
+              onSelectLine={onSelectLine}
+              onOpenExamples={onOpenExamples}
+              onClear={onClearCode}
+            />
           </div>
 
-          {/* Bottom technical tabs: Memoria (+ Desensamblado) | Pila | Variables | Código máquina | Historial | Pasajeros */}
+          <CompactRegistersPanel
+            registers={registers}
+            flags={flags}
+            radix={radix}
+            onRadixChange={onRadixChange}
+          />
+
+          {/* Collapsible 1-click technical tools: Memoria (+ Desensamblado) | Pila | Variables | Código máquina | Historial | Pasajeros */}
           <SmartLiftTechTabs
             registers={registers}
             memory={memory}
