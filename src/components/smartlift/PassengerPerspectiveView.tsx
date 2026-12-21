@@ -442,79 +442,92 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           </button>
         </div>
 
-        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL (Image 1!) */}
+        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL */}
         <div
-          className="absolute z-30 rounded-md border-2 border-slate-400/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),2px_5px_12px_rgba(0,0,0,0.45)] flex flex-col items-center justify-between"
+          className="absolute z-30 rounded-md border-2 border-slate-400/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),2px_5px_12px_rgba(0,0,0,0.45)] flex flex-col items-center justify-between overflow-hidden"
           style={{
-            left: '67.2%',
-            width: large ? '19.5%' : '21%',
-            top: large ? '20%' : '15%',
-            bottom: large ? '20%' : '15%',
-            padding: large ? '9px 7px' : '6px 5px',
+            left: large ? '67.2%' : '66.5%',
+            width: large ? '19.5%' : '20.8%',
+            top: large ? '16%' : '10%',
+            bottom: large ? '16%' : '13%',
+            padding: large ? '9px 7px' : '4px 4px',
             background: 'linear-gradient(165deg, #f1f5f9 0%, #cbd5e1 48%, #94a3b8 100%)',
           }}
         >
           {/* Black Digital Floor LED Display (Port 22h) */}
-          <div className="w-full bg-[#070b10] border border-slate-600 rounded py-1 px-1 flex flex-col items-center shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]">
+          <div className="w-full bg-[#070b10] border border-slate-600 rounded py-0.5 px-1 flex flex-col items-center justify-center shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)] shrink-0">
             <div className="flex items-center justify-center gap-1 leading-none">
               {state.powerOk && dirSymbol && (
-                <span className="text-[10px] text-emerald-400 font-bold">{dirSymbol}</span>
+                <span className="text-[9px] text-emerald-400 font-bold">{dirSymbol}</span>
               )}
               <span
-                className={`font-mono ${large ? 'text-lg' : 'text-sm'} font-black ${
+                className={`font-mono ${large ? 'text-lg' : 'text-[clamp(11px,1.6vh,15px)]'} font-black leading-none ${
                   !state.powerOk
                     ? 'text-slate-700'
                     : state.displayFault || state.displayOverload
-                    ? 'text-rose-400 animate-pulse'
-                    : 'text-emerald-400 drop-shadow-[0_0_7px_rgba(52,211,153,0.95)]'
+                      ? 'text-rose-400 animate-pulse'
+                      : 'text-emerald-400 drop-shadow-[0_0_7px_rgba(52,211,153,0.95)]'
                 }`}
               >
                 {!state.powerOk ? '--' : displayFloorCode}
               </span>
             </div>
             {(state.displayOverload || state.displayFault) && state.powerOk && (
-              <span className="text-[7px] font-mono font-bold text-rose-400 uppercase leading-none mt-0.5">
+              <span className="text-[6.5px] font-mono font-bold text-rose-400 uppercase leading-none mt-0.5">
                 {state.displayOverload ? 'SOBRECARGA' : 'FALLA'}
               </span>
             )}
           </div>
 
-          {/* 2-Column 3D Embossed Metallic Round Floor Buttons (4,3,2,1,PB -> Port 10h) */}
-          <div className={`grid grid-cols-2 ${large ? 'gap-2' : 'gap-1'} my-1`}>
-            {CABIN_BUTTON_FLOORS.map(floor => {
-              const isSelected = (state.cabinButtonsMask & (1 << floor)) !== 0;
-              const isHere = currentCabinFloor === floor;
-              return (
-                <button
-                  key={floor}
-                  type="button"
-                  onClick={() => onPressCabinButton(floor)}
-                  title={`Ir a ${formatFloorName(floor)} (Puerto 10h bit ${floor})`}
-                  className={`${
-                    large ? 'w-8 h-8 text-[11px]' : 'w-6 h-6 text-[9.5px]'
-                  } rounded-full font-mono font-black flex items-center justify-center border-2 transition-all active:scale-90 ${
-                    floor === 0 ? 'col-span-2 mx-auto' : ''
-                  } ${
-                    isSelected
-                      ? 'bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_10px_rgba(52,211,153,0.95),inset_0_1px_2px_rgba(255,255,255,0.9)]'
-                      : isHere
-                      ? 'bg-gradient-to-b from-white to-slate-300 text-slate-900 border-emerald-500 shadow-[0_2px_4px_rgba(0,0,0,0.35)]'
-                      : 'bg-gradient-to-b from-white via-slate-200 to-slate-400 text-slate-900 border-slate-500 shadow-[0_2px_4px_rgba(0,0,0,0.35)] hover:from-white'
-                  }`}
-                >
-                  {formatFloorName(floor)}
-                </button>
-              );
-            })}
+          {/* 2-Column 3D Embossed Metallic Round Floor Buttons (P4, P3, P2, P1, PB -> Port 10h) */}
+          <div
+            className={`w-full flex-1 min-h-0 flex items-center justify-center`}
+          >
+            <div
+              className={`grid grid-cols-2 place-items-center ${
+                large ? 'gap-2' : 'gap-x-1.5 gap-y-[clamp(2px,0.45vh,5px)]'
+              }`}
+            >
+              {CABIN_BUTTON_FLOORS.map(floor => {
+                const isSelected = (state.cabinButtonsMask & (1 << floor)) !== 0;
+                const isHere = currentCabinFloor === floor;
+                return (
+                  <button
+                    key={floor}
+                    type="button"
+                    onClick={() => onPressCabinButton(floor)}
+                    title={`Ir a ${formatFloorName(floor)} (Puerto 10h bit ${floor})`}
+                    className={`${
+                      large
+                        ? 'w-8 h-8 text-[11px] border-2'
+                        : 'w-[clamp(18px,2.6vh,24px)] h-[clamp(18px,2.6vh,24px)] text-[clamp(7.5px,1vh,9.5px)] border-[1.5px]'
+                    } rounded-full font-mono font-black flex items-center justify-center leading-none transition-all active:scale-90 ${
+                      floor === 0 ? 'col-span-2 mx-auto' : ''
+                    } ${
+                      isSelected
+                        ? 'bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_8px_rgba(52,211,153,0.95),inset_0_1px_2px_rgba(255,255,255,0.9)]'
+                        : isHere
+                          ? 'bg-gradient-to-b from-white to-slate-300 text-slate-900 border-emerald-500 shadow-[0_1px_3px_rgba(0,0,0,0.35)]'
+                          : 'bg-gradient-to-b from-white via-slate-200 to-slate-400 text-slate-900 border-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.35)] hover:from-white'
+                    }`}
+                  >
+                    {formatFloorName(floor)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Bottom Service Controls: Open, Close, Alarm, Red STOP */}
-          <div className="w-full grid grid-cols-2 gap-0.5">
+          {/* Bottom Service Controls strictly aligned inside the COP bezel: Open, Close, Alarm, STOP */}
+          <div className="w-full grid grid-cols-2 gap-0.5 pt-1 border-t border-slate-500/35 shrink-0">
             <button
               type="button"
               onClick={onPressDoorOpen}
+              aria-label="Abrir puertas de cabina"
               title="Abrir puertas (Puerto 1Ah bit 0)"
-              className={`py-0.5 rounded border text-[8px] font-black transition-all active:scale-90 ${
+              className={`${
+                large ? 'h-6 text-[9px]' : 'h-[clamp(13px,1.9vh,18px)] text-[7.5px]'
+              } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 ${
                 state.doorOpenButtonTimer > 0
                   ? 'bg-cyan-400 text-slate-950 border-cyan-100'
                   : 'bg-slate-200 hover:bg-white text-slate-900 border-slate-500'
@@ -525,8 +538,11 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
             <button
               type="button"
               onClick={onPressDoorClose}
+              aria-label="Cerrar puertas de cabina"
               title="Cerrar puertas (Puerto 1Ah bit 1)"
-              className={`py-0.5 rounded border text-[8px] font-black transition-all active:scale-90 ${
+              className={`${
+                large ? 'h-6 text-[9px]' : 'h-[clamp(13px,1.9vh,18px)] text-[7.5px]'
+              } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 ${
                 state.doorCloseButtonTimer > 0
                   ? 'bg-cyan-400 text-slate-950 border-cyan-100'
                   : 'bg-slate-200 hover:bg-white text-slate-900 border-slate-500'
@@ -537,26 +553,32 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
             <button
               type="button"
               onClick={onPressAlarm}
+              aria-label="Alarma interior de cabina"
               title="Alarma interior (Puerto 17h bit 3)"
-              className={`py-0.5 rounded border flex items-center justify-center transition-all active:scale-90 ${
+              className={`${
+                large ? 'h-6' : 'h-[clamp(13px,1.9vh,18px)]'
+              } rounded border flex items-center justify-center transition-all active:scale-90 ${
                 state.cabinAlarmButton || state.alarmActive
                   ? 'bg-amber-400 text-slate-950 border-amber-100 animate-pulse'
                   : 'bg-amber-500/85 hover:bg-amber-400 text-slate-950 border-amber-800'
               }`}
             >
-              <Bell className="w-2.5 h-2.5" />
+              <Bell className={large ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5'} />
             </button>
             <button
               type="button"
               onClick={onToggleEmergencyStop}
+              aria-label="Parada de emergencia STOP en cabina"
               title="Parada de emergencia STOP en cabina (Puerto 17h bit 0)"
-              className={`py-0.5 rounded border flex items-center justify-center transition-all active:scale-90 ${
+              className={`${
+                large ? 'h-6' : 'h-[clamp(13px,1.9vh,18px)]'
+              } rounded border flex items-center justify-center transition-all active:scale-90 ${
                 state.faults.emergencyStop
                   ? 'bg-rose-600 text-white border-rose-200 shadow-[0_0_8px_rgba(244,63,94,1)] animate-pulse'
                   : 'bg-rose-600/90 hover:bg-rose-500 text-white border-rose-900'
               }`}
             >
-              <OctagonAlert className="w-2.5 h-2.5" />
+              <OctagonAlert className={large ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5'} />
             </button>
           </div>
         </div>
