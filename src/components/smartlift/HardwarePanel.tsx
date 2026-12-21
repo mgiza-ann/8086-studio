@@ -170,51 +170,47 @@ export const HardwarePanel: React.FC<HardwarePanelProps> = React.memo(
 
     return (
       <div className="bg-white dark:bg-[#0b1322] overflow-hidden flex flex-col h-full min-h-0">
-        {/* Sub-toolbar */}
-        <div className="px-2.5 py-1 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between gap-2 shrink-0">
-          {!hideTitleBar ? (
+        {/* Sub-toolbar (omitted when Vent/Limpiar live in WorkspacePanel header) */}
+        {!hideTitleBar && (
+          <div className="px-2.5 py-1 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <Settings className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" aria-hidden="true" />
               <span className="text-[14px] font-bold text-slate-900 dark:text-slate-100 truncate">
                 Hardware y Fallos (IN / OUT)
               </span>
             </div>
-          ) : (
-            <span className="text-[12px] font-mono text-slate-600 dark:text-slate-300">
-              Puertos IN 13h–1Ah · OUT 20h–26h
-            </span>
-          )}
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleFan}
-              aria-pressed={state.fanActive}
-              title="Ventilador de cabina (Puerto 1Ah b2 → OUT 25h)"
-              className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                state.fanActive
-                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-700 dark:text-cyan-300'
-                  : 'bg-slate-200/70 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <Fan className={`w-3.5 h-3.5 ${state.fanActive ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>Vent</span>
-            </button>
-
-            {activeFaultTags.length > 0 && (
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={onClearAllFaults}
-                className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                onClick={onToggleFan}
+                aria-pressed={state.fanActive}
+                title="Ventilador de cabina (Puerto 1Ah b2 → OUT 25h)"
+                className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  state.fanActive
+                    ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-700 dark:text-cyan-300'
+                    : 'bg-slate-200/70 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                }`}
               >
-                Limpiar ({activeFaultTags.length})
+                <Fan className={`w-3.5 h-3.5 ${state.fanActive ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Vent</span>
               </button>
-            )}
+
+              {activeFaultTags.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearAllFaults}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                >
+                  Limpiar ({activeFaultTags.length})
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Adaptive 2-Column Body */}
-        <div className="p-2 flex-1 overflow-auto grid grid-cols-12 gap-2 items-start">
+        <div className="p-1.5 flex-1 overflow-auto grid grid-cols-12 gap-1.5 items-center">
           {/* Position Sensor LEDs + Essential Status */}
           <div className="col-span-12 sm:col-span-7 flex flex-col gap-2">
             <div className="bg-slate-50 dark:bg-[#080f1d] border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5">

@@ -33,6 +33,7 @@ export interface AsciiConsolePanelProps {
   consoleTab: 'ascii' | 'events';
   inputDraft: string;
   autoScroll: boolean;
+  hideHeader?: boolean;
   onConsoleTabChange: (tab: 'ascii' | 'events') => void;
   onInputDraftChange: (text: string) => void;
   onAutoScrollChange: (enabled: boolean) => void;
@@ -48,6 +49,7 @@ export const AsciiConsolePanel: React.FC<AsciiConsolePanelProps> = React.memo(
     consoleTab,
     inputDraft,
     autoScroll,
+    hideHeader = false,
     onConsoleTabChange,
     onInputDraftChange,
     onAutoScrollChange,
@@ -82,7 +84,8 @@ export const AsciiConsolePanel: React.FC<AsciiConsolePanelProps> = React.memo(
 
     return (
       <div className="flex flex-col h-full min-h-0 bg-white dark:bg-[#0b1322]">
-        {/* Sub-toolbar */}
+        {/* Sub-toolbar (omitted when tabs/controls live in WorkspacePanel header) */}
+        {!hideHeader && (
         <div className="px-2 py-1 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-1" role="tablist" aria-label="Vistas de consola">
             <button
@@ -149,6 +152,7 @@ export const AsciiConsolePanel: React.FC<AsciiConsolePanelProps> = React.memo(
             </button>
           </div>
         </div>
+        )}
 
         {/* Body */}
         {consoleTab === 'ascii' ? (
@@ -250,12 +254,20 @@ export interface PortsMonitorPanelProps {
   portEvents: PortIOEvent[];
   portChangeEvents: PortIOEvent[];
   portFilter: PortMonitorFilter;
+  hideHeader?: boolean;
   onPortFilterChange: (filter: PortMonitorFilter) => void;
   onClearPortLog: () => void;
 }
 
 export const PortsMonitorPanel: React.FC<PortsMonitorPanelProps> = React.memo(
-  ({ portEvents, portChangeEvents, portFilter, onPortFilterChange, onClearPortLog }) => {
+  ({
+    portEvents,
+    portChangeEvents,
+    portFilter,
+    hideHeader = false,
+    onPortFilterChange,
+    onClearPortLog,
+  }) => {
     const filteredPorts = useMemo(() => {
       const src = portFilter === 'all' ? portEvents : portChangeEvents;
       const noClock =
@@ -271,6 +283,7 @@ export const PortsMonitorPanel: React.FC<PortsMonitorPanelProps> = React.memo(
 
     return (
       <div className="flex flex-col h-full min-h-0 bg-white dark:bg-[#0b1322]">
+        {!hideHeader && (
         <div className="px-2 py-1 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div
             role="group"
@@ -327,6 +340,7 @@ export const PortsMonitorPanel: React.FC<PortsMonitorPanelProps> = React.memo(
             </button>
           </div>
         </div>
+        )}
 
         <div className="flex-1 min-h-0 overflow-auto bg-white dark:bg-[#080e1a]">
           <table className="w-full text-left font-mono text-[12px] border-collapse">

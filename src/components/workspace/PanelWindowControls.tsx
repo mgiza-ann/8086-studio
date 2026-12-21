@@ -1,18 +1,10 @@
 /**
  * 8086 Studio - SmartLift 8086
- * Component: PanelWindowControls — Accessible Scale, Minimize, Maximize/Restore, Reset & Hide controls
+ * Component: PanelWindowControls — Sleek Accessible Scale, Minimize, Maximize/Restore & Hide controls
  */
 
 import React from 'react';
-import {
-  Minus,
-  Maximize2,
-  Minimize2,
-  EyeOff,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-} from 'lucide-react';
+import { Minus, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface PanelWindowControlsProps {
   panelTitle: string;
@@ -45,49 +37,39 @@ export const PanelWindowControls: React.FC<PanelWindowControlsProps> = React.mem
     return (
       <div className="flex items-center gap-0.5 shrink-0">
         {allowScale && !minimized && (
-          <div className="hidden sm:flex items-center gap-0.5 mr-0.5 bg-slate-200/70 dark:bg-[#0d192b] rounded px-0.5 py-0.5 border border-slate-300/70 dark:border-slate-700/80">
+          <div className="hidden 2xl:flex items-center gap-0.5 mr-0.5 opacity-75 hover:opacity-100 focus-within:opacity-100 transition-opacity">
             <button
               type="button"
               onClick={() => onScaleChange(Math.max(0.85, Number((scale - 0.05).toFixed(2))))}
               disabled={scale <= 0.85}
               aria-label={`Reducir escala de ${panelTitle}`}
               title="Reducir escala del panel"
-              className="p-0.5 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-slate-700 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
-              <ZoomOut className="w-4 h-4" />
+              <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={onResetSize}
-              aria-label={`Restablecer tamaño y escala de ${panelTitle}`}
-              title="Restablecer escala al 100%"
-              className="px-1 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 hover:text-cyan-600 dark:hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded"
-            >
-              {pct}%
-            </button>
+            {scale !== 1 && (
+              <button
+                type="button"
+                onClick={onResetSize}
+                aria-label={`Restablecer tamaño y escala de ${panelTitle}`}
+                title="Restablecer escala al 100%"
+                className="px-1 text-[10px] font-mono font-bold text-cyan-600 dark:text-cyan-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded"
+              >
+                {pct}%
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onScaleChange(Math.min(1.25, Number((scale + 0.05).toFixed(2))))}
               disabled={scale >= 1.25}
               aria-label={`Aumentar escala de ${panelTitle}`}
               title="Aumentar escala del panel"
-              className="p-0.5 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-slate-700 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
-              <ZoomIn className="w-4 h-4" />
+              <ZoomIn className="w-3.5 h-3.5" />
             </button>
           </div>
-        )}
-
-        {scale !== 1 && !minimized && (
-          <button
-            type="button"
-            onClick={onResetSize}
-            aria-label={`Recuperar tamaño original de ${panelTitle}`}
-            title="Recuperar tamaño original"
-            className="sm:hidden p-1 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
         )}
 
         <button
@@ -95,10 +77,10 @@ export const PanelWindowControls: React.FC<PanelWindowControlsProps> = React.mem
           onClick={onToggleMinimize}
           aria-label={minimized ? `Restaurar panel ${panelTitle}` : `Minimizar panel ${panelTitle}`}
           aria-pressed={minimized}
-          title={minimized ? 'Restaurar panel' : 'Minimizar panel'}
-          className="p-1 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          title={minimized ? 'Expandir panel' : 'Minimizar panel'}
+          className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
-          <Minus className="w-4 h-4" />
+          <Minus className="w-3.5 h-3.5" />
         </button>
 
         <button
@@ -111,23 +93,23 @@ export const PanelWindowControls: React.FC<PanelWindowControlsProps> = React.mem
           }
           aria-pressed={maximized}
           title={maximized ? 'Restaurar (Esc)' : 'Maximizar panel'}
-          className={`p-1 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+          className={`p-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
             maximized
               ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-300'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          {maximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          {maximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
 
         <button
           type="button"
           onClick={onHide}
           aria-label={`Ocultar panel ${panelTitle}`}
-          title="Ocultar panel (se puede recuperar desde la barra de paneles)"
-          className="p-1 rounded text-slate-500 dark:text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          title="Ocultar panel (recuperable en la barra superior)"
+          className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
-          <EyeOff className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
     );

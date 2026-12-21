@@ -94,7 +94,7 @@ export const CompactRegistersPanel: React.FC<CompactRegistersPanelProps> = React
         <div
           key={full}
           title={`${full}: ${toHex(fv, 4)} (${hi}=${toHex(hv, 2)}, ${lo}=${toHex(lv, 2)}) | DEC: ${toDec(fv, 16, false)} | BIN: ${toBin(fv, 16, true)} — ${REGISTER_HELP[full] || ''}`}
-          className={`px-2 py-1 rounded-md border font-mono text-[13px] flex items-center justify-between gap-1 transition-all ${
+          className={`px-2 py-0.5 rounded-md border font-mono text-[13px] flex items-center justify-between gap-1 transition-all ${
             mod
               ? 'bg-emerald-500/15 border-emerald-500/60 ring-1 ring-emerald-400/40'
               : 'bg-slate-50 dark:bg-[#080f1d] border-slate-200 dark:border-slate-800/90'
@@ -183,67 +183,62 @@ export const CompactRegistersPanel: React.FC<CompactRegistersPanelProps> = React
     const flagsWordHex = toHex(flags.toWord(), 4);
 
     return (
-      <div className="bg-white dark:bg-[#0b1322] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col h-full">
-        {/* Toolbar */}
-        <div className="px-2.5 py-1 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between gap-2 shrink-0">
-          {!hideTitleBar ? (
+      <div
+        className={
+          hideTitleBar
+            ? 'bg-white dark:bg-[#0b1322] overflow-hidden flex flex-col h-full min-h-0'
+            : 'bg-white dark:bg-[#0b1322] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col h-full min-h-0'
+        }
+      >
+        {/* Toolbar (omitted when FLAGS + HEX/DEC/BIN live in WorkspacePanel header) */}
+        {!hideTitleBar && (
+          <div className="px-2.5 py-1 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-cyan-600 dark:text-cyan-400" aria-hidden="true" />
               <span className="text-[14px] font-bold text-slate-900 dark:text-slate-100">
                 Registros y Banderas (8086)
               </span>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleCopy('FLAGS', flagsWordHex)}
-              title={`Copiar palabra de banderas FLAGS = ${flagsWordHex}`}
-              className="inline-flex items-center gap-1 text-[12px] font-mono text-slate-600 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-300"
-            >
-              <span>FLAGS</span>
-              <strong className="text-cyan-700 dark:text-cyan-400">{flagsWordHex}</strong>
-              {copiedKey === 'FLAGS' ? (
-                <Check className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 opacity-60" aria-hidden="true" />
-              )}
-            </button>
-          )}
 
-          <div className="flex items-center gap-2">
-            {!hideTitleBar && (
-              <span className="text-[12px] font-mono text-slate-500 dark:text-slate-400">
-                FLAGS <strong className="text-cyan-600 dark:text-cyan-400">{flagsWordHex}</strong>
-              </span>
-            )}
-            <div
-              role="group"
-              aria-label="Formato numérico de registros"
-              className="flex items-center bg-slate-200 dark:bg-slate-950 p-0.5 rounded border border-slate-300 dark:border-slate-700 text-[11px] font-mono font-bold"
-            >
-              {(['HEX', 'DEC', 'BIN'] as const).map(r => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => onRadixChange(r)}
-                  aria-pressed={radix === r}
-                  className={`px-1.5 py-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                    radix === r
-                      ? 'bg-cyan-500 text-slate-950'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleCopy('FLAGS', flagsWordHex)}
+                title={`Copiar palabra de banderas FLAGS = ${flagsWordHex}`}
+                className="inline-flex items-center gap-1 text-[12px] font-mono text-slate-500 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-300"
+              >
+                <span>FLAGS</span>
+                <strong className="text-cyan-600 dark:text-cyan-400">{flagsWordHex}</strong>
+              </button>
+              <div
+                role="group"
+                aria-label="Formato numérico de registros"
+                className="flex items-center bg-slate-200 dark:bg-slate-950 p-0.5 rounded border border-slate-300 dark:border-slate-700 text-[11px] font-mono font-bold"
+              >
+                {(['HEX', 'DEC', 'BIN'] as const).map(r => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => onRadixChange(r)}
+                    aria-pressed={radix === r}
+                    className={`px-1.5 py-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                      radix === r
+                        ? 'bg-cyan-500 text-slate-950'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Structured Body */}
-        <div className="p-2 flex flex-col gap-1.5 overflow-auto flex-1">
+        <div className="p-1.5 flex flex-col justify-between gap-1 overflow-auto flex-1 min-h-0">
           {/* Row 1: AX, BX, CX, DX */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
             {renderGP('AX', 'AH', 'AL')}
             {renderGP('BX', 'BH', 'BL')}
             {renderGP('CX', 'CH', 'CL')}
@@ -264,7 +259,7 @@ export const CompactRegistersPanel: React.FC<CompactRegistersPanelProps> = React
           </div>
 
           {/* Row 3: 9 FLAGS with accessible numeric 0/1 indicator + delta highlight */}
-          <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-9 gap-1 text-center">
+          <div className="pt-1 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-9 gap-1 text-center">
             {FLAG_ORDER.map(flag => {
               const active = flags.get(flag);
               const changed = changedFlagsSet.has(flag);
@@ -272,15 +267,15 @@ export const CompactRegistersPanel: React.FC<CompactRegistersPanelProps> = React
                 <div
                   key={flag}
                   title={`${flag} = ${active ? 1 : 0} — ${FLAG_HELP[flag]}`}
-                  className={`flex flex-col items-center gap-0.5 py-0.5 rounded ${
+                  className={`flex flex-col items-center gap-0.5 rounded ${
                     changed ? 'bg-amber-500/20 ring-1 ring-amber-400/60' : ''
                   }`}
                 >
-                  <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
+                  <span className="text-[10.5px] font-mono font-bold text-slate-700 dark:text-slate-300 leading-none">
                     {flag}
                   </span>
                   <span
-                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full border font-mono text-[11px] font-black transition-all ${
+                    className={`inline-flex items-center justify-center w-4 h-4 rounded-full border font-mono text-[10px] font-black transition-all ${
                       active
                         ? 'bg-emerald-500 border-emerald-200 text-slate-950 shadow-[0_0_8px_rgba(52,211,153,0.75)]'
                         : 'bg-slate-200 dark:bg-slate-800 border-slate-400 dark:border-slate-600 text-slate-600 dark:text-slate-400'

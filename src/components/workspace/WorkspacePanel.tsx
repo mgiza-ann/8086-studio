@@ -1,10 +1,10 @@
 /**
  * 8086 Studio - SmartLift 8086
- * Component: WorkspacePanel — Unified Modular Panel Frame with Drag-and-Drop Reorder, Window Controls & Adaptive Body
+ * Component: WorkspacePanel — Unified Single-Header Modular Panel Frame
+ * Supports inline header controls (zero double headers!), drag-and-drop reorder, and full-fit adaptive body.
  */
 
 import React, { useState } from 'react';
-import { GripVertical } from 'lucide-react';
 import { PanelId } from '../../types/workspace';
 import { PANEL_META } from '../../config/workspacePresets';
 import { PanelWindowControls } from './PanelWindowControls';
@@ -13,7 +13,8 @@ import { AdaptivePanelBox } from './AdaptivePanelBox';
 interface WorkspacePanelProps {
   panelId: PanelId;
   icon: React.ReactNode;
-  badge?: React.ReactNode;
+  customHeaderLeft?: React.ReactNode;
+  headerExtra?: React.ReactNode;
   scale: number;
   uiFontSize: number;
   minimized: boolean;
@@ -34,7 +35,8 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = React.memo(
   ({
     panelId,
     icon,
-    badge,
+    customHeaderLeft,
+    headerExtra,
     scale,
     uiFontSize,
     minimized,
@@ -99,52 +101,50 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = React.memo(
               : 'border-slate-300 dark:border-cyan-500/25'
         } ${minimized ? 'shrink-0' : 'flex-1 h-full'}`}
       >
-        {/* Modular Header Bar */}
+        {/* Unified Compact Single-Line Header Bar */}
         <div
           draggable={!layoutLocked && !maximized}
           onDragStart={handleDragStart}
           onDoubleClick={onToggleMaximize}
-          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 border-b bg-slate-100/95 dark:bg-[#0f1a2d] select-none shrink-0 ${
-            minimized
-              ? 'border-transparent'
-              : 'border-slate-200 dark:border-cyan-500/20'
+          className={`flex items-center justify-between gap-1.5 px-2 py-1 border-b bg-slate-100/95 dark:bg-[#0e1a2e] select-none shrink-0 ${
+            minimized ? 'border-transparent' : 'border-slate-200 dark:border-cyan-500/20'
           } ${!layoutLocked && !maximized ? 'cursor-grab active:cursor-grabbing' : ''}`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            {!layoutLocked && !maximized && (
-              <GripVertical
-                className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0"
-                aria-hidden="true"
-              />
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+            {customHeaderLeft ? (
+              customHeaderLeft
+            ) : (
+              <>
+                <span className="text-cyan-600 dark:text-cyan-400 shrink-0" aria-hidden="true">
+                  {icon}
+                </span>
+                <h2
+                  className="text-[12.5px] font-bold tracking-tight text-slate-800 dark:text-slate-100 truncate"
+                  title={meta.description}
+                >
+                  {meta.title}
+                </h2>
+              </>
             )}
-            <span className="text-cyan-600 dark:text-cyan-400 shrink-0" aria-hidden="true">
-              {icon}
-            </span>
-            <h2
-              className="text-[14px] font-bold tracking-tight text-slate-800 dark:text-slate-100 truncate"
-              title={meta.description}
-            >
-              {meta.title}
-            </h2>
-            {badge && <div className="shrink-0">{badge}</div>}
           </div>
 
-          <PanelWindowControls
-            panelTitle={meta.shortLabel}
-            scale={scale}
-            minimized={minimized}
-            maximized={maximized}
-            allowScale={meta.allowScale}
-            onScaleChange={onScaleChange}
-            onResetSize={onResetSize}
-            onToggleMinimize={onToggleMinimize}
-            onToggleMaximize={onToggleMaximize}
-            onHide={onHide}
-          />
+          <div className="flex items-center gap-1.5 shrink-0" onDoubleClick={e => e.stopPropagation()}>
+            {headerExtra}
+            <PanelWindowControls
+              panelTitle={meta.shortLabel}
+              scale={scale}
+              minimized={minimized}
+              maximized={maximized}
+              allowScale={meta.allowScale}
+              onScaleChange={onScaleChange}
+              onResetSize={onResetSize}
+              onToggleMinimize={onToggleMinimize}
+              onToggleMaximize={onToggleMaximize}
+              onHide={onHide}
+            />
+          </div>
         </div>
 
-        {/* Keep children mounted inside a visually hidden shell ONLY for Editor? No — Editor uses persistent Monaco model,
-            and all other panels use lifted WorkspacePreservedUIState! So hiding/minimizing skips rendering heavy animations & layout work. */}
         {!minimized && (
           <AdaptivePanelBox
             scale={scale}
@@ -152,6 +152,7 @@ export const WorkspacePanel: React.FC<WorkspacePanelProps> = React.memo(
             animationsEnabled={animationsEnabled}
             lowPowerMode={lowPowerMode}
             isHiddenOrMinimized={minimized}
+            className="flex flex-col"
           >
             {children}
           </AdaptivePanelBox>

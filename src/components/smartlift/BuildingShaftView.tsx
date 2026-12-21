@@ -20,6 +20,7 @@ interface BuildingShaftViewProps {
   state: SmartLiftState;
   cpuStatus: ExecutionStatus;
   soundEnabled: boolean;
+  hideHeader?: boolean;
   onToggleSound: () => void;
   onRunCpu: () => void;
   onPressHallCall: (floor: FloorNumber, dir: 'up' | 'down') => void;
@@ -48,6 +49,7 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = React.memo(({
   state,
   cpuStatus,
   soundEnabled,
+  hideHeader = false,
   onToggleSound,
   onRunCpu,
   onPressHallCall,
@@ -86,35 +88,43 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = React.memo(({
   const dirSymbol = state.displayDirection === 1 ? '▲' : state.displayDirection === 2 ? '▼' : '•';
 
   return (
-    <div className="bg-white dark:bg-[#0b1322] border border-slate-300 dark:border-cyan-500/30 rounded-xl shadow-lg overflow-hidden flex flex-col h-full">
+    <div
+      className={
+        hideHeader
+          ? 'overflow-hidden flex flex-col h-full min-h-0'
+          : 'bg-white dark:bg-[#0b1322] border border-slate-300 dark:border-cyan-500/30 rounded-xl shadow-lg overflow-hidden flex flex-col h-full min-h-0'
+      }
+    >
       {/* Header */}
-      <div className="px-3 py-1.5 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/25 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Building2 className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
-          <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-            SmartLift — Edificio 3D (Intel 8086)
-          </span>
-        </div>
+      {!hideHeader && (
+        <div className="px-3 py-1.5 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/25 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Building2 className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+              SmartLift — Edificio 3D (Intel 8086)
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge.color}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
-            {statusBadge.label}
-          </span>
-          <button
-            type="button"
-            onClick={onToggleSound}
-            className="p-1 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
-            title={soundEnabled ? 'Silenciar sonidos electromecánicos' : 'Activar sonidos de motor, llegada, puertas y alarma'}
-          >
-            {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan-500" /> : <VolumeX className="w-3.5 h-3.5 opacity-60" />}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge.color}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+              {statusBadge.label}
+            </span>
+            <button
+              type="button"
+              onClick={onToggleSound}
+              className="p-1 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+              title={soundEnabled ? 'Silenciar sonidos electromecánicos' : 'Activar sonidos de motor, llegada, puertas y alarma'}
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan-500" /> : <VolumeX className="w-3.5 h-3.5 opacity-60" />}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Helpful banner when user clicks elevator buttons while 8086 CPU is not running yet */}
       {needsCpuStart && (
-        <div className="px-2.5 py-1.5 bg-amber-500/15 border-b border-amber-500/35 flex items-center justify-between gap-2 text-[10.5px]">
+        <div className="px-2.5 py-1 bg-amber-500/15 border-b border-amber-500/35 flex items-center justify-between gap-2 text-[10.5px] shrink-0">
           <span className="text-amber-700 dark:text-amber-300 font-semibold leading-tight">
             Llamada registrada en puertos IN. Inicia el 8086 para atenderla:
           </span>
@@ -130,9 +140,9 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = React.memo(({
       )}
 
       {/* 3D Architectural Cutaway Structural Frame */}
-      <div className="flex-1 p-2 bg-gradient-to-b from-slate-200 to-slate-300 dark:from-[#0f1726] dark:to-[#070c17] flex flex-col">
+      <div className="flex-1 min-h-0 p-1.5 bg-gradient-to-b from-slate-200 to-slate-300 dark:from-[#0f1726] dark:to-[#070c17] flex flex-col">
         <div
-          className="relative flex-1 rounded-lg overflow-hidden border-[3px] border-slate-500 dark:border-slate-600 shadow-[inset_0_2px_16px_rgba(0,0,0,0.45)] flex flex-col"
+          className="relative flex-1 min-h-0 rounded-lg overflow-hidden border-[2px] border-slate-500 dark:border-slate-600 shadow-[inset_0_2px_16px_rgba(0,0,0,0.45)] flex flex-col"
           style={{
             background: state.powerOk
               ? 'linear-gradient(180deg, #b8b3a8 0%, #989389 100%)'
@@ -140,7 +150,7 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = React.memo(({
           }}
         >
           {/* 3D MACHINE ROOM (Motor, Brass Pulley & Interactive 220V Breaker) */}
-          <div className="h-[58px] bg-gradient-to-b from-[#3c4556] via-[#272f3d] to-[#1a202b] border-b-[5px] border-slate-500 dark:border-slate-600 shadow-[inset_0_-6px_12px_rgba(0,0,0,0.45)] relative flex items-center justify-between px-2.5 shrink-0">
+          <div className="h-[46px] bg-gradient-to-b from-[#3c4556] via-[#272f3d] to-[#1a202b] border-b-[4px] border-slate-500 dark:border-slate-600 shadow-[inset_0_-6px_12px_rgba(0,0,0,0.45)] relative flex items-center justify-between px-2 shrink-0">
             {/* Machine room live display & interactive 220V electrical breaker */}
             <div className="flex flex-col gap-1 z-10">
               <div className="flex items-center gap-1.5">

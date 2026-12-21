@@ -454,8 +454,15 @@ export const AsmEditor: React.FC<AsmEditorProps> = React.memo(
     const safeFontSize = Math.max(12, Math.min(20, fontSize));
 
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col h-full font-sans">
-        {/* Editor Toolbar */}
+      <div
+        className={
+          hideTitleBar
+            ? 'bg-white dark:bg-slate-900 overflow-hidden flex flex-col h-full min-h-0 font-sans'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col h-full min-h-0 font-sans'
+        }
+      >
+        {/* Editor Toolbar (hidden when controls live in WorkspacePanel header) */}
+        {!hideTitleBar && (
         <div
           className={`bg-slate-50 dark:bg-[#0c1424] ${
             compact ? 'px-2 py-1' : 'p-2.5'
@@ -556,6 +563,7 @@ export const AsmEditor: React.FC<AsmEditorProps> = React.memo(
             </button>
           </div>
         </div>
+        )}
 
         {/* Auto-recovered Draft Banner */}
         {recoverableDraft && onRestoreDraft && (

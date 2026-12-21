@@ -65,6 +65,7 @@ interface SmartLiftTechTabsProps {
   passengerDraft: PassengerDraft;
   historySearch: string;
   historyFilter: HistoryFilterCategory;
+  hideTabBar?: boolean;
   onActiveTabChange: (tab: TechPanelTab) => void;
   onFullMemoryViewChange: (full: boolean) => void;
   onPassengerDraftChange: (draft: PassengerDraft) => void;
@@ -111,6 +112,7 @@ export const SmartLiftTechTabs: React.FC<SmartLiftTechTabsProps> = React.memo(
     passengerDraft,
     historySearch,
     historyFilter,
+    hideTabBar = false,
     onActiveTabChange,
     onFullMemoryViewChange,
     onPassengerDraftChange,
@@ -241,7 +243,8 @@ export const SmartLiftTechTabs: React.FC<SmartLiftTechTabsProps> = React.memo(
 
     return (
       <div className="bg-white dark:bg-[#0b1322] overflow-hidden flex flex-col h-full min-h-0">
-        {/* Tab Bar */}
+        {/* Tab Bar (omitted when tabs live directly in WorkspacePanel header) */}
+        {!hideTabBar && (
         <div
           role="tablist"
           aria-label="Pestañas de herramientas técnicas"
@@ -279,6 +282,7 @@ export const SmartLiftTechTabs: React.FC<SmartLiftTechTabsProps> = React.memo(
             );
           })}
         </div>
+        )}
 
         {/* Tab Body */}
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col">

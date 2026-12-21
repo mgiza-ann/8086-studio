@@ -191,7 +191,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetId, BuiltInPresetDefinition> 
         centerPct: 30,
         rightPct: 35,
         bottomPct: 19,
-        leftTopSplitPct: 54,
+        leftTopSplitPct: 49,
         rightTopSplitPct: 58,
         bottomLeftSplitPct: 44,
       },

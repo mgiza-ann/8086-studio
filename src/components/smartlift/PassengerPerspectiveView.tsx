@@ -35,6 +35,7 @@ import {
 
 interface PassengerPerspectiveViewProps {
   state: SmartLiftState;
+  hideHeader?: boolean;
   onSetPerspective: (mode: 'hallway' | 'cabin') => void;
   onSetViewedHallFloor: (floor: FloorNumber) => void;
   onSetAutoFollow: (enabled: boolean) => void;
@@ -95,6 +96,7 @@ const ThresholdSuitcaseSvg: React.FC<{ compact?: boolean }> = ({ compact = false
 
 export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> = React.memo(({
   state,
+  hideHeader = false,
   onSetPerspective,
   onSetViewedHallFloor,
   onSetAutoFollow,
@@ -157,7 +159,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
   const renderViewport = (large: boolean) => (
     <div
       className={`relative overflow-hidden bg-slate-950 select-none ${
-        large ? 'h-[490px] w-full rounded-b-xl' : 'h-[320px]'
+        large ? 'h-[490px] w-full rounded-b-xl' : 'flex-1 min-h-[190px] w-full'
       }`}
       style={{ perspective: '900px' }}
     >
@@ -935,64 +937,72 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
 
   return (
     <>
-      <div className="bg-white dark:bg-[#0b1322] border border-slate-300 dark:border-cyan-500/30 rounded-xl shadow-lg overflow-hidden flex flex-col">
+      <div
+        className={
+          hideHeader
+            ? 'overflow-hidden flex flex-col flex-1 h-full min-h-0'
+            : 'bg-white dark:bg-[#0b1322] border border-slate-300 dark:border-cyan-500/30 rounded-xl shadow-lg overflow-hidden flex flex-col flex-1 h-full min-h-0'
+        }
+      >
         {/* Header */}
-        <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/25 flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-              Perspectiva del pasajero
-            </span>
-          </div>
+        {!hideHeader && (
+          <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/25 flex items-center justify-between gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                Perspectiva del pasajero
+              </span>
+            </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <label
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none"
-              title="Cambiar automáticamente entre Pasillo y Cabina al seguir al pasajero"
-            >
-              <input
-                type="checkbox"
-                checked={state.autoFollowEnabled}
-                onChange={e => onSetAutoFollow(e.target.checked)}
-                className="accent-cyan-500 w-3 h-3 rounded"
-              />
-              <Eye className="w-3 h-3 text-cyan-500" />
-              <span className="hidden sm:inline">Auto</span>
-            </label>
-
-            {activePassengers.length > 0 && (
-              <select
-                value={state.followedPassengerId ?? ''}
-                onChange={e => onSelectPassenger(e.target.value ? Number(e.target.value) : null)}
-                className="text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1 py-0.5 text-slate-800 dark:text-slate-200 max-w-[78px]"
-                title="Seleccionar pasajero a seguir"
+            <div className="flex items-center gap-1 shrink-0">
+              <label
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none"
+                title="Cambiar automáticamente entre Pasillo y Cabina al seguir al pasajero"
               >
-                <option value="">Libre</option>
-                {activePassengers.map(p => (
-                  <option key={p.id} value={p.id}>
-                    #{p.id} {p.name}
-                  </option>
-                ))}
-              </select>
-            )}
+                <input
+                  type="checkbox"
+                  checked={state.autoFollowEnabled}
+                  onChange={e => onSetAutoFollow(e.target.checked)}
+                  className="accent-cyan-500 w-3 h-3 rounded"
+                />
+                <Eye className="w-3 h-3 text-cyan-500" />
+                <span className="hidden sm:inline">Auto</span>
+              </label>
 
-            <button
-              type="button"
-              onClick={() => setExpandedModal(true)}
-              className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-              title="Ampliar vista de Pasillo / Cabina para exposición"
-            >
-              <Maximize2 className="w-3.5 h-3.5 text-cyan-500" />
-            </button>
+              {activePassengers.length > 0 && (
+                <select
+                  value={state.followedPassengerId ?? ''}
+                  onChange={e => onSelectPassenger(e.target.value ? Number(e.target.value) : null)}
+                  className="text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1 py-0.5 text-slate-800 dark:text-slate-200 max-w-[78px]"
+                  title="Seleccionar pasajero a seguir"
+                >
+                  <option value="">Libre</option>
+                  {activePassengers.map(p => (
+                    <option key={p.id} value={p.id}>
+                      #{p.id} {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setExpandedModal(true)}
+                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                title="Ampliar vista de Pasillo / Cabina para exposición"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-cyan-500" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Tabs: Pasillo | Cabina */}
-        <div className="grid grid-cols-2 bg-slate-200/70 dark:bg-[#09101d] border-b border-slate-300 dark:border-cyan-500/20 p-1 gap-1">
+        <div className="grid grid-cols-2 bg-slate-200/70 dark:bg-[#09101d] border-b border-slate-300 dark:border-cyan-500/20 p-0.5 gap-1 shrink-0">
           <button
             type="button"
             onClick={() => onSetPerspective('hallway')}
-            className={`flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-bold transition-colors ${
+            className={`flex items-center justify-center gap-1.5 py-0.5 rounded-md text-[11.5px] font-bold transition-colors ${
               !isCabin
                 ? 'bg-cyan-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60'
@@ -1004,7 +1014,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           <button
             type="button"
             onClick={() => onSetPerspective('cabin')}
-            className={`flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-bold transition-colors ${
+            className={`flex items-center justify-center gap-1.5 py-0.5 rounded-md text-[11.5px] font-bold transition-colors ${
               isCabin
                 ? 'bg-cyan-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60'

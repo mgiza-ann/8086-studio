@@ -51,7 +51,7 @@ export const AdaptivePanelBox: React.FC<AdaptivePanelBoxProps> = React.memo(
             '--panel-scale': String(effectiveScale),
           } as React.CSSProperties
         }
-        className={`flex-1 min-h-0 min-w-0 overflow-auto smartlift-adaptive-box ${className}`}
+        className={`flex-1 min-h-0 min-w-0 overflow-hidden smartlift-adaptive-box ${className}`}
       >
         {typeof children === 'function' ? children({ density, width, height }) : children}
       </div>

@@ -1,10 +1,27 @@
 /**
  * 8086 Studio - SmartLift 8086
- * Modular Workspace Orchestrator: Connects the 8 independent panels, built-in & custom presets,
- * resizable grid, presentation HUD, keyboard shortcuts, and preserved UI state to the single synchronized 8086 CPU.
+ * Modular Workspace Orchestrator: Single-row compact dock/presets bar + 8 single-header panels
+ * that fit cleanly on 100% of the desktop screen with zero double headers or wasted vertical space.
  */
 
 import React, { useState, useCallback, useEffect } from 'react';
+import {
+  Upload,
+  Download,
+  Trash2,
+  CircleDot,
+  Volume2,
+  VolumeX,
+  Eye,
+  Fan,
+  ArrowDownToLine,
+  HardDrive,
+  Layers,
+  Braces,
+  Binary,
+  History,
+  Users,
+} from 'lucide-react';
 import { Registers } from '../models/Registers';
 import { Flags } from '../models/Flags';
 import { Memory } from '../models/Memory';
@@ -23,12 +40,15 @@ import {
   FaultType,
   FloorNumber,
 } from '../devices/SmartLiftDevice';
-import { PanelId } from '../types/workspace';
+import { PanelId, TechPanelTab } from '../types/workspace';
 import { SoundService } from '../services/SoundService';
+import { AsmFileService } from '../services/AsmFileService';
+import { exportPortMonitorToCsv } from '../utils/ExportUtils';
+import { toHex } from '../utils/Formatters';
 import { useWorkspaceLayout } from '../hooks/useWorkspaceLayout';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { WorkspaceToolbar } from '../components/workspace/WorkspaceToolbar';
-import { ModularPanelDock, PanelIcon } from '../components/workspace/ModularPanelDock';
+import { PanelIcon } from '../components/workspace/ModularPanelDock';
 import { WorkspacePanel } from '../components/workspace/WorkspacePanel';
 import { WorkspaceGrid } from '../components/workspace/WorkspaceGrid';
 import { PresentationHud } from '../components/workspace/PresentationHud';
@@ -167,17 +187,13 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
     flushPersistence,
   } = useWorkspaceLayout();
 
-  // Keep controller low-power mode synchronized with workspace setting
   useEffect(() => {
     onSetLowPowerMode(state.settings.lowPowerMode);
   }, [state.settings.lowPowerMode, onSetLowPowerMode]);
 
-  // Keep fullscreen state synchronized with browser API
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
@@ -198,6 +214,23 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
       return next;
     });
   }, []);
+
+  const handleImportAsm = useCallback(async () => {
+    if (
+      hasUnsavedChanges &&
+      typeof window !== 'undefined' &&
+      typeof window.confirm === 'function' &&
+      !window.confirm('Tienes cambios sin guardar en el editor ASM. ¿Deseas cargar otro archivo .asm?')
+    ) {
+      return;
+    }
+    try {
+      const fileData = await AsmFileService.importFile();
+      if (fileData) onCodeChange(fileData.content);
+    } catch {
+      // handled silently
+    }
+  }, [hasUnsavedChanges, onCodeChange]);
 
   const handleDragStart = useCallback(() => {
     setIsDraggingSplitter(true);
@@ -226,6 +259,28 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
     onRestoreLayout: () => dispatch({ type: 'RESET_LAYOUT' }),
     onExitMaximize: () => dispatch({ type: 'EXIT_MAXIMIZE' }),
   });
+
+  const activePassengers = smartLiftState.passengers.filter(p => p.state !== 'arrived');
+
+  const buildingStatus = !smartLiftState.powerOk
+    ? { label: 'Corte 220V', cls: 'bg-rose-500/20 text-rose-400 border-rose-500/40', dot: 'bg-rose-500' }
+    : smartLiftState.faults.emergencyStop
+      ? { label: 'STOP', cls: 'bg-rose-500/20 text-rose-400 border-rose-500/40', dot: 'bg-rose-500' }
+      : smartLiftState.displayFault
+        ? { label: 'Protección', cls: 'bg-amber-500/20 text-amber-400 border-amber-500/40', dot: 'bg-amber-500' }
+        : smartLiftState.displayOverload
+          ? { label: 'Sobrecarga', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40', dot: 'bg-amber-400' }
+          : { label: 'En línea', cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/35', dot: 'bg-emerald-400' };
+
+  const activeFaultCount =
+    smartLiftState.faults.floorSensorsDisabled.filter(Boolean).length +
+    Number(smartLiftState.faults.doorClosedSensorDisabled) +
+    Number(smartLiftState.faults.doorOpenSensorDisabled) +
+    Number(smartLiftState.faults.obstacleActive) +
+    Number(smartLiftState.faults.overloadInjected) +
+    Number(smartLiftState.faults.motorFault) +
+    Number(smartLiftState.faults.powerCut) +
+    Number(smartLiftState.faults.emergencyStop);
 
   const renderPanelContent = useCallback(
     (panelId: PanelId): React.ReactNode => {
@@ -294,6 +349,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
               passengerDraft={uiState.passengerDraft}
               historySearch={uiState.historySearch}
               historyFilter={uiState.historyFilter}
+              hideTabBar
               onActiveTabChange={tab => updateUiState({ techActiveTab: tab })}
               onFullMemoryViewChange={full => updateUiState({ fullMemoryView: full })}
               onPassengerDraftChange={draft => updateUiState({ passengerDraft: draft })}
@@ -319,6 +375,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
               state={smartLiftState}
               cpuStatus={status}
               soundEnabled={soundEnabled}
+              hideHeader
               onToggleSound={handleToggleSound}
               onRunCpu={onRun}
               onPressHallCall={(floor: FloorNumber, dir: 'up' | 'down') =>
@@ -339,6 +396,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
           return (
             <PassengerPerspectiveView
               state={smartLiftState}
+              hideHeader
               onSetPerspective={mode => smartLift.setPerspective(mode)}
               onSetViewedHallFloor={floor => smartLift.setViewedHallFloor(floor)}
               onSetAutoFollow={enabled => smartLift.setAutoFollow(enabled)}
@@ -387,6 +445,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
               consoleTab={uiState.consoleTab}
               inputDraft={uiState.consoleInputDraft}
               autoScroll={state.settings.consoleAutoScroll}
+              hideHeader
               onConsoleTabChange={tab => updateUiState({ consoleTab: tab })}
               onInputDraftChange={text => updateUiState({ consoleInputDraft: text })}
               onAutoScrollChange={enabled =>
@@ -403,6 +462,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
               portEvents={portEvents}
               portChangeEvents={portChangeEvents}
               portFilter={uiState.portFilter}
+              hideHeader
               onPortFilterChange={f => updateUiState({ portFilter: f })}
               onClearPortLog={onClearPortLog}
             />
@@ -470,11 +530,323 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
     (panelId: PanelId) => {
       const pState = state.panels[panelId];
       const isMax = state.maximizedPanel === panelId;
+
+      let customHeaderLeft: React.ReactNode = undefined;
+      let headerExtra: React.ReactNode = undefined;
+
+      if (panelId === 'editor') {
+        headerExtra = (
+          <div className="flex items-center gap-1">
+            <span className="hidden sm:inline text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/25">
+              ASM 8086
+            </span>
+            {breakpoints.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearBreakpoints}
+                title="Limpiar puntos de interrupción"
+                className="inline-flex items-center gap-0.5 text-[10px] px-1 rounded bg-rose-500/15 text-rose-500 font-mono font-bold"
+              >
+                <CircleDot className="w-3 h-3" />
+                {breakpoints.length}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleImportAsm}
+              aria-label="Cargar archivo .asm"
+              title="Cargar .asm"
+              className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-cyan-500"
+            >
+              <Upload className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => AsmFileService.exportFile(code, 'ascensor.asm')}
+              aria-label="Descargar archivo .asm"
+              title="Descargar ascensor.asm"
+              className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-cyan-500"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onClearCode}
+              aria-label="Limpiar editor ASM"
+              title="Limpiar editor"
+              className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        );
+      } else if (panelId === 'registers') {
+        headerExtra = (
+          <div className="flex items-center gap-1.5">
+            <span className="hidden sm:inline text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
+              FLAGS <strong className="text-cyan-600 dark:text-cyan-400">{toHex(flags.toWord(), 4)}</strong>
+            </span>
+            <div className="flex items-center bg-slate-200 dark:bg-slate-950 p-0.5 rounded border border-slate-300 dark:border-slate-700 text-[10px] font-mono font-bold">
+              {(['HEX', 'DEC', 'BIN'] as const).map(r => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => onRadixChange(r)}
+                  className={`px-1 rounded ${
+                    radix === r
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      } else if (panelId === 'tech') {
+        const techTabs: { id: TechPanelTab; label: string; icon: React.ReactNode; badge?: number }[] = [
+          { id: 'memory', label: 'Mem', icon: <HardDrive className="w-3 h-3" /> },
+          { id: 'stack', label: 'Pila', icon: <Layers className="w-3 h-3" /> },
+          { id: 'variables', label: 'Vars', icon: <Braces className="w-3 h-3" />, badge: variables.length || undefined },
+          { id: 'machinecode', label: 'Cód.', icon: <Binary className="w-3 h-3" /> },
+          { id: 'history', label: 'Hist', icon: <History className="w-3 h-3" />, badge: history.length || undefined },
+          { id: 'passengers', label: 'Pasaj.', icon: <Users className="w-3 h-3" />, badge: activePassengers.length || undefined },
+        ];
+        customHeaderLeft = (
+          <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+            {techTabs.map(t => {
+              const active = !pState.minimized && uiState.techActiveTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation();
+                    updateUiState({ techActiveTab: t.id });
+                    if (pState.minimized) {
+                      dispatch({ type: 'TOGGLE_MINIMIZE', panelId: 'tech' });
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-cyan-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {t.icon}
+                  <span>{t.label}</span>
+                  {t.badge !== undefined && (
+                    <span className="text-[9.5px] font-mono opacity-80">{t.badge}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        );
+      } else if (panelId === 'building') {
+        headerExtra = (
+          <div className="flex items-center gap-1">
+            <span className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold border ${buildingStatus.cls}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${buildingStatus.dot}`} />
+              {buildingStatus.label}
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-label={soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos'}
+              title={soundEnabled ? 'Silenciar sonidos electromecánicos' : 'Activar sonidos'}
+              className="p-0.5 rounded text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan-500" /> : <VolumeX className="w-3.5 h-3.5 opacity-60" />}
+            </button>
+          </div>
+        );
+      } else if (panelId === 'perspective') {
+        headerExtra = (
+          <div className="flex items-center gap-1">
+            <label
+              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+              title="Seguimiento automático de pasajero (Pasillo ↔ Cabina)"
+            >
+              <input
+                type="checkbox"
+                checked={smartLiftState.autoFollowEnabled}
+                onChange={e => smartLift.setAutoFollow(e.target.checked)}
+                className="accent-cyan-500 w-3 h-3 rounded"
+              />
+              <Eye className="w-3 h-3 text-cyan-500" />
+            </label>
+            {activePassengers.length > 0 && (
+              <select
+                aria-label="Pasajero seguido"
+                value={smartLiftState.followedPassengerId ?? ''}
+                onChange={e => smartLift.setFollowedPassenger(e.target.value ? Number(e.target.value) : null)}
+                className="text-[10.5px] font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1 py-0 text-slate-800 dark:text-slate-200 max-w-[82px]"
+              >
+                <option value="">Libre</option>
+                {activePassengers.map(p => (
+                  <option key={p.id} value={p.id}>
+                    #{p.id} {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        );
+      } else if (panelId === 'hardware') {
+        headerExtra = (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => smartLift.toggleFanRequest()}
+              aria-pressed={smartLiftState.fanActive}
+              title="Ventilador de cabina (1Ah b2 → OUT 25h)"
+              className={`px-1.5 py-0.2 rounded border text-[10px] font-mono font-bold flex items-center gap-0.5 ${
+                smartLiftState.fanActive
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-600 dark:text-cyan-300'
+                  : 'bg-slate-200/70 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-500'
+              }`}
+            >
+              <Fan className={`w-3 h-3 ${smartLiftState.fanActive ? 'animate-spin' : ''}`} />
+              <span>Vent</span>
+            </button>
+            {activeFaultCount > 0 && (
+              <button
+                type="button"
+                onClick={() => smartLift.clearAllFaults()}
+                className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-500/25"
+              >
+                Limpiar ({activeFaultCount})
+              </button>
+            )}
+          </div>
+        );
+      } else if (panelId === 'console') {
+        customHeaderLeft = (
+          <div className="flex items-center gap-1">
+            <PanelIcon panelId="console" className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                updateUiState({ consoleTab: 'ascii' });
+              }}
+              className={`px-1.5 py-0.2 rounded text-[11px] font-bold ${
+                uiState.consoleTab === 'ascii'
+                  ? 'bg-cyan-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              Consola ASCII
+            </button>
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                updateUiState({ consoleTab: 'events' });
+              }}
+              className={`px-1.5 py-0.2 rounded text-[11px] font-bold ${
+                uiState.consoleTab === 'events'
+                  ? 'bg-cyan-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              Eventos ({consoleLogs.length})
+            </button>
+          </div>
+        );
+        headerExtra = (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({
+                  type: 'UPDATE_SETTINGS',
+                  patch: { consoleAutoScroll: !state.settings.consoleAutoScroll },
+                })
+              }
+              aria-pressed={state.settings.consoleAutoScroll}
+              aria-label="Desplazamiento automático de consola"
+              title="Auto-scroll de consola"
+              className={`p-0.5 rounded ${
+                state.settings.consoleAutoScroll
+                  ? 'text-cyan-500 bg-cyan-500/15'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onClearConsole}
+              aria-label="Limpiar consola"
+              title="Limpiar consola"
+              className="p-0.5 rounded text-slate-500 hover:text-rose-500"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        );
+      } else if (panelId === 'ports') {
+        headerExtra = (
+          <div className="flex items-center gap-1">
+            <div className="flex items-center bg-slate-200 dark:bg-slate-950 p-0.5 rounded border border-slate-300 dark:border-slate-700 text-[10px] font-bold">
+              {(
+                [
+                  { id: 'changes', label: 'Cambios' },
+                  { id: 'all', label: 'Todos' },
+                  { id: 'in', label: 'IN' },
+                  { id: 'out', label: 'OUT' },
+                ] as const
+              ).map(f => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => updateUiState({ portFilter: f.id })}
+                  className={`px-1.5 rounded ${
+                    uiState.portFilter === f.id
+                      ? 'bg-cyan-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                exportPortMonitorToCsv(
+                  uiState.portFilter === 'all' ? portEvents : portChangeEvents
+                )
+              }
+              aria-label="Exportar monitor de puertos a CSV"
+              title="Exportar CSV"
+              className="p-0.5 rounded text-slate-500 dark:text-slate-400 hover:text-cyan-500"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onClearPortLog}
+              aria-label="Limpiar monitor IN/OUT"
+              title="Limpiar monitor"
+              className="p-0.5 rounded text-slate-500 hover:text-rose-500"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        );
+      }
+
       return (
         <WorkspacePanel
           key={panelId}
           panelId={panelId}
-          icon={<PanelIcon panelId={panelId} />}
+          icon={<PanelIcon panelId={panelId} className="w-3.5 h-3.5" />}
+          customHeaderLeft={customHeaderLeft}
+          headerExtra={headerExtra}
           scale={pState.scale}
           uiFontSize={state.settings.uiFontSize}
           minimized={pState.minimized}
@@ -495,7 +867,41 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
         </WorkspacePanel>
       );
     },
-    [state.panels, state.maximizedPanel, state.settings, dispatch, renderPanelContent]
+    [
+      state.panels,
+      state.maximizedPanel,
+      state.settings,
+      breakpoints,
+      onClearBreakpoints,
+      handleImportAsm,
+      code,
+      onClearCode,
+      flags,
+      radix,
+      onRadixChange,
+      variables.length,
+      history.length,
+      activePassengers,
+      uiState.techActiveTab,
+      uiState.consoleTab,
+      uiState.portFilter,
+      updateUiState,
+      dispatch,
+      buildingStatus,
+      soundEnabled,
+      handleToggleSound,
+      smartLiftState.autoFollowEnabled,
+      smartLiftState.followedPassengerId,
+      smartLiftState.fanActive,
+      smartLift,
+      activeFaultCount,
+      consoleLogs.length,
+      onClearConsole,
+      portEvents,
+      portChangeEvents,
+      onClearPortLog,
+      renderPanelContent,
+    ]
   );
 
   const isConsoleHidden = !state.panels.console.visible || state.panels.console.minimized;
@@ -506,8 +912,10 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
         isMobile ? 'min-h-screen' : 'h-full min-h-0 overflow-hidden'
       }`}
     >
-      {/* Presets, Custom Layouts, IPS, Font Size, Lock, Eco & Fullscreen Bar */}
+      {/* Single Compact Unified Dock + Presets + Settings Row */}
       <WorkspaceToolbar
+        panels={state.panels}
+        maximizedPanel={state.maximizedPanel}
         activePreset={state.activePreset}
         customPresets={state.customPresets}
         settings={state.settings}
@@ -515,6 +923,9 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
         isFullscreen={isFullscreen}
         waitingForInput={waitingForInput}
         isConsoleHidden={isConsoleHidden}
+        onToggleVisible={panelId => dispatch({ type: 'TOGGLE_VISIBLE', panelId })}
+        onToggleMinimize={panelId => dispatch({ type: 'TOGGLE_MINIMIZE', panelId })}
+        onShowAllPanels={() => dispatch({ type: 'SHOW_ALL_PANELS' })}
         onApplyPreset={presetId => dispatch({ type: 'APPLY_PRESET', presetId })}
         onSaveCustomPreset={name => dispatch({ type: 'SAVE_CUSTOM_PRESET', name })}
         onRenameCustomPreset={(id, name) => dispatch({ type: 'RENAME_CUSTOM_PRESET', id, name })}
@@ -526,16 +937,6 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
         onUpdateShortcuts={patch => dispatch({ type: 'UPDATE_SHORTCUTS', patch })}
         onToggleFullscreen={handleToggleFullscreen}
         onRevealConsole={handleRevealConsole}
-      />
-
-      {/* Compact 8-Panel Visibility & State Dock */}
-      <ModularPanelDock
-        panels={state.panels}
-        maximizedPanel={state.maximizedPanel}
-        waitingForInput={waitingForInput}
-        onToggleVisible={panelId => dispatch({ type: 'TOGGLE_VISIBLE', panelId })}
-        onToggleMinimize={panelId => dispatch({ type: 'TOGGLE_MINIMIZE', panelId })}
-        onShowAll={() => dispatch({ type: 'SHOW_ALL_PANELS' })}
       />
 
       {/* Large University Presentation Telemetry HUD (Exposición Preset) */}
