@@ -1,23 +1,49 @@
 /**
  * 8086 Studio - Intel 8086 Simulator | SmartLift 8086
  * Main View Orchestrator (MVC Architecture adapted to React)
- * Supports SmartLift 8086 Electromechanical View + Classic EMU8086 Layout + Expanded Studio Layout + Dark & Light Themes
+ * Uses React.lazy + Suspense for secondary layouts and modals to reduce initial JS payload.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useSimulator } from './hooks/useSimulator';
 import { useTheme } from './hooks/useTheme';
 import { useResponsive } from './hooks/useResponsive';
 import { Header, AppLayoutMode } from './views/Header';
 import { SmartLiftLayout } from './views/SmartLiftLayout';
-import { Emu8086Layout } from './views/Emu8086Layout';
-import { DesktopLayout } from './views/DesktopLayout';
-import { MobileLayout } from './views/MobileLayout';
-import { ExamplesModal } from './components/examples/ExamplesModal';
-import { QuickReferenceModal } from './components/reference/QuickReferenceModal';
-import { StateComparisonModal } from './components/history/StateComparisonModal';
-import { VariablesWindow } from './components/variables/VariablesWindow';
 import { MemoryJumpTarget } from './components/memory/MemoryPanel';
+
+// Lazy-loaded secondary views & heavy modals (keeps initial SmartLift bundle lean)
+const Emu8086Layout = lazy(() =>
+  import('./views/Emu8086Layout').then(m => ({ default: m.Emu8086Layout }))
+);
+const DesktopLayout = lazy(() =>
+  import('./views/DesktopLayout').then(m => ({ default: m.DesktopLayout }))
+);
+const MobileLayout = lazy(() =>
+  import('./views/MobileLayout').then(m => ({ default: m.MobileLayout }))
+);
+const ExamplesModal = lazy(() =>
+  import('./components/examples/ExamplesModal').then(m => ({ default: m.ExamplesModal }))
+);
+const QuickReferenceModal = lazy(() =>
+  import('./components/reference/QuickReferenceModal').then(m => ({
+    default: m.QuickReferenceModal,
+  }))
+);
+const StateComparisonModal = lazy(() =>
+  import('./components/history/StateComparisonModal').then(m => ({
+    default: m.StateComparisonModal,
+  }))
+);
+const VariablesWindow = lazy(() =>
+  import('./components/variables/VariablesWindow').then(m => ({ default: m.VariablesWindow }))
+);
+
+const LazyFallback: React.FC = () => (
+  <div className="flex-1 flex items-center justify-center p-8 text-sm font-mono text-slate-500 dark:text-slate-400">
+    Cargando módulo de 8086 Studio...
+  </div>
+);
 
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
@@ -36,6 +62,10 @@ export const App: React.FC = () => {
     screenOutput,
     portEvents,
     portChangeEvents,
+    breakpoints,
+    ips,
+    hasUnsavedChanges,
+    recoverableDraft,
     programRegions,
     consoleLogs,
     validationErrors,
@@ -57,15 +87,19 @@ export const App: React.FC = () => {
     clearConsole,
     sendConsoleInput,
     clearPortLog,
+    toggleBreakpoint,
+    clearBreakpoints,
+    setLowPowerMode,
     setSpeed,
     setSmartLiftSpeed,
     setContinuousDeviceMode,
     setRadix,
     loadExample,
     loadSmartLiftProgram,
+    restoreDraft,
+    dismissDraft,
   } = useSimulator();
 
-  // Interactive UI states — starts on SmartLift 8086 integrated view while preserving Emulador & Extendida
   const [layoutMode, setLayoutMode] = useState<AppLayoutMode>('smartlift');
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
   const [isReferenceOpen, setIsReferenceOpen] = useState(false);
@@ -74,21 +108,26 @@ export const App: React.FC = () => {
   const [selectedLine, setSelectedLine] = useState<number | null>(null);
   const [externalMemoryJump, setExternalMemoryJump] = useState<MemoryJumpTarget | null>(null);
 
-  // Synchronize continuous virtual device mode with active layout
   useEffect(() => {
     setContinuousDeviceMode(layoutMode === 'smartlift');
-  }, [layoutMode]);
+  }, [layoutMode, setContinuousDeviceMode]);
 
-  const handleValidateClick = () => {
+  const handleValidateClick = useCallback(() => {
     validate();
-  };
+  }, [validate]);
 
-  const handleLocateInMemory = (segment: number, offset: number) => {
+  const handleLocateInMemory = useCallback((segment: number, offset: number) => {
     setExternalMemoryJump({ segment, offset, nonce: Date.now() });
-  };
+  }, []);
+
+  const isDesktopSmartLift = layoutMode === 'smartlift' && isDesktop;
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-[#060c17] text-slate-900 dark:text-slate-100 flex flex-col font-sans">
+    <div
+      className={`${
+        isDesktopSmartLift ? 'h-screen overflow-hidden' : 'min-h-screen'
+      } bg-slate-100 dark:bg-[#060c17] text-slate-900 dark:text-slate-100 flex flex-col font-sans`}
+    >
       {/* Barra superior integrada */}
       <Header
         theme={theme}
@@ -113,7 +152,7 @@ export const App: React.FC = () => {
       />
 
       {/* Área principal responsive */}
-      <main className="flex-1">
+      <main className={`flex-1 flex flex-col ${isDesktopSmartLift ? 'min-h-0 overflow-hidden' : ''}`}>
         {layoutMode === 'smartlift' ? (
           <SmartLiftLayout
             code={code}
@@ -137,6 +176,10 @@ export const App: React.FC = () => {
             validationErrors={validationErrors}
             portEvents={portEvents}
             portChangeEvents={portChangeEvents}
+            breakpoints={breakpoints}
+            ips={ips}
+            hasUnsavedChanges={hasUnsavedChanges}
+            recoverableDraft={recoverableDraft}
             lastStep={lastStep}
             theme={theme}
             isMobile={!isDesktop}
@@ -145,6 +188,10 @@ export const App: React.FC = () => {
             smartLiftState={smartLiftState}
             onCodeChange={setCode}
             onSelectLine={setSelectedLine}
+            onToggleBreakpoint={toggleBreakpoint}
+            onClearBreakpoints={clearBreakpoints}
+            onRestoreDraft={restoreDraft}
+            onDismissDraft={dismissDraft}
             onClearCode={clearCode}
             onEditMemoryByte={editMemoryByte}
             onLocateInMemory={handleLocateInMemory}
@@ -152,181 +199,199 @@ export const App: React.FC = () => {
             onSendConsoleInput={sendConsoleInput}
             onClearPortLog={clearPortLog}
             onRadixChange={setRadix}
-            onRun={run}
-            onOpenExamples={() => setIsExamplesOpen(true)}
-            onOpenComparison={() => setIsComparisonOpen(true)}
-          />
-        ) : isDesktop ? (
-          layoutMode === 'emu8086' ? (
-            <Emu8086Layout
-              code={code}
-              registers={cpu.registers}
-              flags={cpu.flags}
-              memory={cpu.memory}
-              memoryVersion={snapshot.memoryVersion}
-              screenOutput={screenOutput}
-              status={snapshot.status}
-              executedLine={snapshot.executedLine}
-              nextLine={snapshot.nextLine}
-              selectedLine={selectedLine}
-              nextInstructionText={snapshot.nextInstructionText}
-              speedMs={speedMs}
-              radix={radix}
-              history={history}
-              instructions={instructions}
-              variables={variables}
-              programRegions={programRegions}
-              consoleLogs={consoleLogs}
-              validationErrors={validationErrors}
-              lastStep={lastStep}
-              theme={theme}
-              errorMessage={snapshot.errorMessage}
-              externalMemoryJump={externalMemoryJump}
-              onCodeChange={setCode}
-              onSelectLine={setSelectedLine}
-              onAssemble={assemble}
-              onRun={run}
-              onPause={pause}
-              onStepForward={stepForward}
-              onStepBackward={stepBackward}
-              onStop={stop}
-              onReset={reset}
-              onClearCode={clearCode}
-              onValidate={handleValidateClick}
-              onEditMemoryByte={editMemoryByte}
-              onLocateInMemory={handleLocateInMemory}
-              onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
-              onClearConsole={clearConsole}
-              onSpeedChange={setSpeed}
-              onRadixChange={setRadix}
-              onOpenExamples={() => setIsExamplesOpen(true)}
-              onOpenComparison={() => setIsComparisonOpen(true)}
-            />
-          ) : (
-            <DesktopLayout
-              code={code}
-              registers={cpu.registers}
-              flags={cpu.flags}
-              memory={cpu.memory}
-              memoryVersion={snapshot.memoryVersion}
-              status={snapshot.status}
-              executedLine={snapshot.executedLine}
-              nextLine={snapshot.nextLine}
-              selectedLine={selectedLine}
-              nextInstructionText={snapshot.nextInstructionText}
-              speedMs={speedMs}
-              radix={radix}
-              history={history}
-              instructions={instructions}
-              variables={variables}
-              programRegions={programRegions}
-              consoleLogs={consoleLogs}
-              validationErrors={validationErrors}
-              lastStep={lastStep}
-              theme={theme}
-              errorMessage={snapshot.errorMessage}
-              isVariablesWindowOpen={isVariablesWindowOpen}
-              externalMemoryJump={externalMemoryJump}
-              onCodeChange={setCode}
-              onSelectLine={setSelectedLine}
-              onAssemble={assemble}
-              onRun={run}
-              onPause={pause}
-              onStepForward={stepForward}
-              onStepBackward={stepBackward}
-              onStop={stop}
-              onReset={reset}
-              onClearCode={clearCode}
-              onValidate={handleValidateClick}
-              onEditMemoryByte={editMemoryByte}
-              onLocateInMemory={handleLocateInMemory}
-              onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
-              onClearConsole={clearConsole}
-              onSpeedChange={setSpeed}
-              onRadixChange={setRadix}
-              onOpenExamples={() => setIsExamplesOpen(true)}
-              onOpenComparison={() => setIsComparisonOpen(true)}
-            />
-          )
-        ) : (
-          <MobileLayout
-            code={code}
-            registers={cpu.registers}
-            flags={cpu.flags}
-            memory={cpu.memory}
-            memoryVersion={snapshot.memoryVersion}
-            status={snapshot.status}
-            executedLine={snapshot.executedLine}
-            nextLine={snapshot.nextLine}
-            selectedLine={selectedLine}
-            nextInstructionText={snapshot.nextInstructionText}
-            speedMs={speedMs}
-            radix={radix}
-            history={history}
-            instructions={instructions}
-            variables={variables}
-            programRegions={programRegions}
-            consoleLogs={consoleLogs}
-            validationErrors={validationErrors}
-            lastStep={lastStep}
-            theme={theme}
-            errorMessage={snapshot.errorMessage}
-            isVariablesWindowOpen={isVariablesWindowOpen}
-            externalMemoryJump={externalMemoryJump}
-            onCodeChange={setCode}
-            onSelectLine={setSelectedLine}
-            onAssemble={assemble}
+            onSetLowPowerMode={setLowPowerMode}
             onRun={run}
             onPause={pause}
             onStepForward={stepForward}
             onStepBackward={stepBackward}
-            onStop={stop}
             onReset={reset}
-            onClearCode={clearCode}
-            onValidate={handleValidateClick}
-            onEditMemoryByte={editMemoryByte}
-            onLocateInMemory={handleLocateInMemory}
-            onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
-            onClearConsole={clearConsole}
-            onSpeedChange={setSpeed}
-            onRadixChange={setRadix}
             onOpenExamples={() => setIsExamplesOpen(true)}
             onOpenComparison={() => setIsComparisonOpen(true)}
           />
+        ) : (
+          <Suspense fallback={<LazyFallback />}>
+            {isDesktop ? (
+              layoutMode === 'emu8086' ? (
+                <Emu8086Layout
+                  code={code}
+                  registers={cpu.registers}
+                  flags={cpu.flags}
+                  memory={cpu.memory}
+                  memoryVersion={snapshot.memoryVersion}
+                  screenOutput={screenOutput}
+                  status={snapshot.status}
+                  executedLine={snapshot.executedLine}
+                  nextLine={snapshot.nextLine}
+                  selectedLine={selectedLine}
+                  nextInstructionText={snapshot.nextInstructionText}
+                  speedMs={speedMs}
+                  radix={radix}
+                  history={history}
+                  instructions={instructions}
+                  variables={variables}
+                  programRegions={programRegions}
+                  consoleLogs={consoleLogs}
+                  validationErrors={validationErrors}
+                  lastStep={lastStep}
+                  theme={theme}
+                  errorMessage={snapshot.errorMessage}
+                  externalMemoryJump={externalMemoryJump}
+                  onCodeChange={setCode}
+                  onSelectLine={setSelectedLine}
+                  onAssemble={assemble}
+                  onRun={run}
+                  onPause={pause}
+                  onStepForward={stepForward}
+                  onStepBackward={stepBackward}
+                  onStop={stop}
+                  onReset={reset}
+                  onClearCode={clearCode}
+                  onValidate={handleValidateClick}
+                  onEditMemoryByte={editMemoryByte}
+                  onLocateInMemory={handleLocateInMemory}
+                  onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
+                  onClearConsole={clearConsole}
+                  onSpeedChange={setSpeed}
+                  onRadixChange={setRadix}
+                  onOpenExamples={() => setIsExamplesOpen(true)}
+                  onOpenComparison={() => setIsComparisonOpen(true)}
+                />
+              ) : (
+                <DesktopLayout
+                  code={code}
+                  registers={cpu.registers}
+                  flags={cpu.flags}
+                  memory={cpu.memory}
+                  memoryVersion={snapshot.memoryVersion}
+                  status={snapshot.status}
+                  executedLine={snapshot.executedLine}
+                  nextLine={snapshot.nextLine}
+                  selectedLine={selectedLine}
+                  nextInstructionText={snapshot.nextInstructionText}
+                  speedMs={speedMs}
+                  radix={radix}
+                  history={history}
+                  instructions={instructions}
+                  variables={variables}
+                  programRegions={programRegions}
+                  consoleLogs={consoleLogs}
+                  validationErrors={validationErrors}
+                  lastStep={lastStep}
+                  theme={theme}
+                  errorMessage={snapshot.errorMessage}
+                  isVariablesWindowOpen={isVariablesWindowOpen}
+                  externalMemoryJump={externalMemoryJump}
+                  onCodeChange={setCode}
+                  onSelectLine={setSelectedLine}
+                  onAssemble={assemble}
+                  onRun={run}
+                  onPause={pause}
+                  onStepForward={stepForward}
+                  onStepBackward={stepBackward}
+                  onStop={stop}
+                  onReset={reset}
+                  onClearCode={clearCode}
+                  onValidate={handleValidateClick}
+                  onEditMemoryByte={editMemoryByte}
+                  onLocateInMemory={handleLocateInMemory}
+                  onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
+                  onClearConsole={clearConsole}
+                  onSpeedChange={setSpeed}
+                  onRadixChange={setRadix}
+                  onOpenExamples={() => setIsExamplesOpen(true)}
+                  onOpenComparison={() => setIsComparisonOpen(true)}
+                />
+              )
+            ) : (
+              <MobileLayout
+                code={code}
+                registers={cpu.registers}
+                flags={cpu.flags}
+                memory={cpu.memory}
+                memoryVersion={snapshot.memoryVersion}
+                status={snapshot.status}
+                executedLine={snapshot.executedLine}
+                nextLine={snapshot.nextLine}
+                selectedLine={selectedLine}
+                nextInstructionText={snapshot.nextInstructionText}
+                speedMs={speedMs}
+                radix={radix}
+                history={history}
+                instructions={instructions}
+                variables={variables}
+                programRegions={programRegions}
+                consoleLogs={consoleLogs}
+                validationErrors={validationErrors}
+                lastStep={lastStep}
+                theme={theme}
+                errorMessage={snapshot.errorMessage}
+                isVariablesWindowOpen={isVariablesWindowOpen}
+                externalMemoryJump={externalMemoryJump}
+                onCodeChange={setCode}
+                onSelectLine={setSelectedLine}
+                onAssemble={assemble}
+                onRun={run}
+                onPause={pause}
+                onStepForward={stepForward}
+                onStepBackward={stepBackward}
+                onStop={stop}
+                onReset={reset}
+                onClearCode={clearCode}
+                onValidate={handleValidateClick}
+                onEditMemoryByte={editMemoryByte}
+                onLocateInMemory={handleLocateInMemory}
+                onToggleVariablesWindow={() => setIsVariablesWindowOpen(prev => !prev)}
+                onClearConsole={clearConsole}
+                onSpeedChange={setSpeed}
+                onRadixChange={setRadix}
+                onOpenExamples={() => setIsExamplesOpen(true)}
+                onOpenComparison={() => setIsComparisonOpen(true)}
+              />
+            )}
+          </Suspense>
         )}
       </main>
 
-      {/* Ventana Flotante Compacta y Redimensionable de Variables */}
-      <VariablesWindow
-        isOpen={isVariablesWindowOpen}
-        variables={variables}
-        memory={cpu.memory}
-        registers={cpu.registers}
-        memoryVersion={snapshot.memoryVersion}
-        onClose={() => setIsVariablesWindowOpen(false)}
-        onLocateInMemory={handleLocateInMemory}
-      />
+      {/* Ventanas y Modales diferidos (solo cargan al abrirse) */}
+      <Suspense fallback={null}>
+        {isVariablesWindowOpen && (
+          <VariablesWindow
+            isOpen={isVariablesWindowOpen}
+            variables={variables}
+            memory={cpu.memory}
+            registers={cpu.registers}
+            memoryVersion={snapshot.memoryVersion}
+            onClose={() => setIsVariablesWindowOpen(false)}
+            onLocateInMemory={handleLocateInMemory}
+          />
+        )}
 
-      {/* Modales Educativos */}
-      <ExamplesModal
-        isOpen={isExamplesOpen}
-        onClose={() => setIsExamplesOpen(false)}
-        onSelectExample={loadExample}
-      />
+        {isExamplesOpen && (
+          <ExamplesModal
+            isOpen={isExamplesOpen}
+            onClose={() => setIsExamplesOpen(false)}
+            onSelectExample={loadExample}
+          />
+        )}
 
-      <QuickReferenceModal
-        isOpen={isReferenceOpen}
-        onClose={() => setIsReferenceOpen(false)}
-      />
+        {isReferenceOpen && (
+          <QuickReferenceModal
+            isOpen={isReferenceOpen}
+            onClose={() => setIsReferenceOpen(false)}
+          />
+        )}
 
-      <StateComparisonModal
-        isOpen={isComparisonOpen}
-        onClose={() => setIsComparisonOpen(false)}
-        registers={cpu.registers}
-        flags={cpu.flags}
-        memory={cpu.memory}
-        stepCount={snapshot.stepCount}
-      />
+        {isComparisonOpen && (
+          <StateComparisonModal
+            isOpen={isComparisonOpen}
+            onClose={() => setIsComparisonOpen(false)}
+            registers={cpu.registers}
+            flags={cpu.flags}
+            memory={cpu.memory}
+            stepCount={snapshot.stepCount}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

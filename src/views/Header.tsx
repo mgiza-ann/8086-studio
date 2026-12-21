@@ -75,15 +75,15 @@ export const Header: React.FC<HeaderProps> = ({
   const isRunning = status === 'running';
 
   return (
-    <header className="bg-white/95 dark:bg-[#091220]/95 backdrop-blur-md border-b border-slate-200 dark:border-cyan-500/25 relative z-30 font-sans shadow-sm">
-      <div className="max-w-[1680px] mx-auto px-2 sm:px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5">
+    <header className="bg-white/95 dark:bg-[#091220]/95 backdrop-blur-md border-b border-slate-200 dark:border-cyan-500/25 relative z-30 font-sans shadow-sm shrink-0">
+      <div className={`${isSmartLift ? 'w-full' : 'max-w-[1680px] mx-auto'} px-2 sm:px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5`}>
         {/* Brand Logo, Name & Mode Switcher */}
         <div className="flex items-center gap-2 min-w-0">
           <div className="p-1.5 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 text-slate-950 shadow-md shadow-cyan-500/20 shrink-0">
             <Cpu className="w-4 h-4" />
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap">
             <h1 className="text-sm font-black tracking-tight text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">
               8086 <span className="text-cyan-600 dark:text-cyan-400">STUDIO</span>
               <span className="mx-1 text-slate-400 dark:text-slate-600 font-normal">|</span>
@@ -201,10 +201,11 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onStop}
-              className="p-1.5 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/20 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100"
+              aria-label="Detener ejecución (HLT)"
+              className="p-1.5 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/20 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               title="Detener ejecución (HLT)"
             >
-              <Square className="w-3 h-3 text-rose-500 fill-current" />
+              <Square className="w-4 h-4 text-rose-500 fill-current" aria-hidden="true" />
             </button>
 
             <button
@@ -242,17 +243,19 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onResetFullScenario}
-              className="p-1.5 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/15 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              aria-label="Reiniciar escenario completo SmartLift"
+              className="p-1.5 rounded-md bg-slate-200 dark:bg-[#132238] hover:bg-rose-500/15 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               title="Reiniciar escenario completo (edificio, cabina a Piso 2, pasajeros, fallas y CPU)"
             >
-              <RefreshCw className="w-3 h-3 text-rose-500" />
+              <RefreshCw className="w-4 h-4 text-rose-500" aria-hidden="true" />
             </button>
 
             {/* Speed preset selector */}
             <select
               value={smartLiftSpeed}
+              aria-label="Velocidad de reloj de la CPU en modo SmartLift"
               onChange={e => onSmartLiftSpeedChange(e.target.value as SmartLiftSpeedPreset)}
-              className="text-[10.5px] font-mono font-bold px-1.5 py-1 rounded-md bg-slate-100 dark:bg-[#0d182b] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-cyan-300"
+              className="text-[12px] font-mono font-bold px-1.5 py-1 rounded-md bg-slate-100 dark:bg-[#0d182b] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-cyan-300 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               title="Velocidad de reloj de la CPU en modo SmartLift"
             >
               <option value="realtime">Tiempo real</option>
@@ -299,13 +302,14 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           >
             {theme === 'dark' ? (
-              <Sun className="w-3.5 h-3.5 text-amber-400" />
+              <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
             ) : (
-              <Moon className="w-3.5 h-3.5 text-slate-700" />
+              <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />
             )}
           </button>
         </div>

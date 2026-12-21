@@ -44,7 +44,7 @@ const PottedPlant: React.FC = () => (
   </svg>
 );
 
-export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
+export const BuildingShaftView: React.FC<BuildingShaftViewProps> = React.memo(({
   state,
   cpuStatus,
   soundEnabled,
@@ -589,4 +589,6 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = ({
       </div>
     </div>
   );
-};
+});
+
+BuildingShaftView.displayName = 'BuildingShaftView';

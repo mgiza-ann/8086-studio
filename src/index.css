@@ -7,9 +7,14 @@
     @apply bg-slate-100 dark:bg-[#060c17] text-slate-900 dark:text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-black;
     overflow-x: hidden;
   }
+
+  :focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 1px;
+  }
 }
 
-/* Monaco Editor Execution & Error Line Decorations */
+/* Monaco Editor Execution, Breakpoint & Error Line Decorations */
 .asm-line-executed {
   background-color: rgba(16, 185, 129, 0.20) !important;
   border-left: 4px solid #10b981 !important;
@@ -28,6 +33,20 @@
 .asm-line-selected {
   background-color: rgba(245, 158, 11, 0.16) !important;
   border-left: 4px solid #f59e0b !important;
+}
+
+.asm-line-breakpoint {
+  background-color: rgba(244, 63, 94, 0.11) !important;
+}
+
+.asm-glyph-breakpoint::before {
+  content: '●';
+  color: #f43f5e;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 0 6px rgba(244, 63, 94, 0.75);
 }
 
 .asm-glyph-executed::before {
@@ -58,6 +77,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Adaptive container density & animation suspension (low-power / animations disabled / reduced motion) */
+.smartlift-adaptive-box[data-animations-paused="true"] *,
+.smartlift-adaptive-box[data-animations-paused="true"] *::before,
+.smartlift-adaptive-box[data-animations-paused="true"] *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Custom scrollbars */

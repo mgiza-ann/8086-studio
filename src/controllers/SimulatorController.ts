@@ -33,11 +33,17 @@ export type SmartLiftSpeedPreset = 'slow' | 'normal' | 'realtime';
 export class SimulatorController {
   private cpu: CPU;
   private smartLift: SmartLiftDevice;
-  private timerId: number | null = null;
+  private timerId: ReturnType<typeof setInterval> | null = null;
   private executionSpeedMs: number = 400;
   private maxExecutionSteps: number = 10000; // Protection against infinite loops in classic mode
   private continuousDeviceMode: boolean = false;
   private smartLiftSpeed: SmartLiftSpeedPreset = 'realtime';
+  private lowPowerMode: boolean = false;
+  private breakpoints: Set<number> = new Set();
+  private skipBreakpointOnceLine: number | null = null;
+  private ipsWindowStartMs: number = Date.now();
+  private ipsWindowCount: number = 0;
+  private instructionsPerSecond: number = 0;
   private listeners: Set<SimulatorListener> = new Set();
   private lastExecutedStep: HistoryStep | null = null;
   private currentCode: string = '';
@@ -115,6 +121,75 @@ export class SimulatorController {
 
   public getSmartLiftSpeed(): SmartLiftSpeedPreset {
     return this.smartLiftSpeed;
+  }
+
+  public setLowPowerMode(enabled: boolean): void {
+    if (this.lowPowerMode === enabled) return;
+    this.lowPowerMode = enabled;
+    if (this.timerId !== null && this.continuousDeviceMode) {
+      this.pause();
+      this.run();
+    }
+  }
+
+  public isLowPowerMode(): boolean {
+    return this.lowPowerMode;
+  }
+
+  public toggleBreakpoint(line: number): number[] {
+    if (!Number.isInteger(line) || line <= 0) return this.getBreakpoints();
+    if (this.breakpoints.has(line)) {
+      this.breakpoints.delete(line);
+      if (this.skipBreakpointOnceLine === line) this.skipBreakpointOnceLine = null;
+    } else {
+      this.breakpoints.add(line);
+    }
+    this.notify();
+    return this.getBreakpoints();
+  }
+
+  public clearBreakpoints(): void {
+    this.breakpoints.clear();
+    this.skipBreakpointOnceLine = null;
+    this.notify();
+  }
+
+  public getBreakpoints(): number[] {
+    return Array.from(this.breakpoints).sort((a, b) => a - b);
+  }
+
+  public getInstructionsPerSecond(): number {
+    if (this.timerId === null) return 0;
+    const now = Date.now();
+    if (now - this.ipsWindowStartMs > 2000) return 0;
+    return this.instructionsPerSecond;
+  }
+
+  private recordExecutedInstructions(count: number): void {
+    if (count <= 0) return;
+    this.ipsWindowCount += count;
+    const now = Date.now();
+    const elapsed = now - this.ipsWindowStartMs;
+    if (elapsed >= 500) {
+      this.instructionsPerSecond = Math.round((this.ipsWindowCount * 1000) / elapsed);
+      this.ipsWindowStartMs = now;
+      this.ipsWindowCount = 0;
+    }
+  }
+
+  private checkBreakpointBeforeStep(): number | null {
+    if (this.breakpoints.size === 0) return null;
+    const nextLine = this.cpu.getSnapshot().nextLine;
+    if (nextLine === null) return null;
+    if (this.skipBreakpointOnceLine === nextLine) {
+      this.skipBreakpointOnceLine = null;
+      return null;
+    }
+    if (this.breakpoints.has(nextLine)) {
+      this.skipBreakpointOnceLine = nextLine;
+      return nextLine;
+    }
+    return null;
   }
 
   public getValidationErrors(): ParseError[] {
@@ -335,31 +410,44 @@ export class SimulatorController {
 
     this.cpu.setStatus('running');
     this.cpu.setCaptureDeviceSnapshots(!this.continuousDeviceMode);
+    this.ipsWindowStartMs = Date.now();
+    this.ipsWindowCount = 0;
 
     if (this.continuousDeviceMode) {
       // Real-time electromechanical device loop: decouples CPU batch speed from physical clock
-      const frameMs = this.smartLiftSpeed === 'slow' ? 180 : this.smartLiftSpeed === 'normal' ? 60 : 40;
-      const batchInstructions =
+      const baseFrameMs = this.smartLiftSpeed === 'slow' ? 180 : this.smartLiftSpeed === 'normal' ? 60 : 40;
+      const frameMs = this.lowPowerMode ? Math.round(baseFrameMs * 1.8) : baseFrameMs;
+      const baseBatch =
         this.smartLiftSpeed === 'slow' ? 3 : this.smartLiftSpeed === 'normal' ? 35 : 90;
-      const physicsDt = this.smartLiftSpeed === 'slow' ? 0.03 : frameMs / 1000;
+      const batchInstructions = this.lowPowerMode ? Math.max(2, Math.round(baseBatch * 1.2)) : baseBatch;
+      const physicsDt = this.smartLiftSpeed === 'slow' ? (this.lowPowerMode ? 0.05 : 0.03) : frameMs / 1000;
 
       this.pushLog(
         'info',
-        `SmartLift 8086 en ejecución continua (${this.smartLiftSpeed === 'realtime' ? 'Tiempo real' : this.smartLiftSpeed === 'normal' ? 'Normal' : 'Didáctico lento'}).`
+        `SmartLift 8086 en ejecución continua (${this.smartLiftSpeed === 'realtime' ? 'Tiempo real' : this.smartLiftSpeed === 'normal' ? 'Normal' : 'Didáctico lento'}${this.lowPowerMode ? ' · Eco' : ''}).`
       );
       this.notify();
 
-      this.timerId = window.setInterval(() => {
+      this.timerId = globalThis.setInterval(() => {
         if (this.cpu.getStatus() !== 'running') {
           this.pause();
           return;
         }
 
         let lastRec: HistoryStep | null = null;
+        let executedInBatch = 0;
+        let hitBreakpointLine: number | null = null;
+
         for (let i = 0; i < batchInstructions; i++) {
+          const bpLine = this.checkBreakpointBeforeStep();
+          if (bpLine !== null) {
+            hitBreakpointLine = bpLine;
+            break;
+          }
           const rec = this.cpu.step();
           if (rec) {
             lastRec = rec;
+            executedInBatch++;
           } else {
             // Either waiting for blocking console input, halted, or error
             if (this.cpu.isWaitingForInput()) {
@@ -371,8 +459,18 @@ export class SimulatorController {
           }
         }
 
+        if (executedInBatch > 0) {
+          this.recordExecutedInstructions(executedInBatch);
+        }
+
         if (lastRec) {
           this.lastExecutedStep = lastRec;
+        }
+
+        if (hitBreakpointLine !== null) {
+          this.pushLog('warning', `Punto de interrupción alcanzado en Línea ${hitBreakpointLine}.`, undefined, hitBreakpointLine);
+          this.pause();
+          return;
         }
 
         // Advance physical elevator simulation strictly in lockstep with running CPU clock
@@ -399,7 +497,7 @@ export class SimulatorController {
 
     let stepCounter = 0;
 
-    this.timerId = window.setInterval(() => {
+    this.timerId = globalThis.setInterval(() => {
       if (this.cpu.getStatus() !== 'running') {
         this.pause();
         return;
@@ -407,6 +505,13 @@ export class SimulatorController {
 
       if (this.cpu.isWaitingForInput() && !this.cpu.hasPendingInput()) {
         // Wait smoothly for ASCII console input without tripping infinite-loop counter
+        return;
+      }
+
+      const bpLine = this.checkBreakpointBeforeStep();
+      if (bpLine !== null) {
+        this.pushLog('warning', `Punto de interrupción alcanzado en Línea ${bpLine}.`, undefined, bpLine);
+        this.pause();
         return;
       }
 
@@ -424,6 +529,7 @@ export class SimulatorController {
 
       const stepRecord = this.cpu.step();
       if (stepRecord) {
+        this.recordExecutedInstructions(1);
         this.lastExecutedStep = stepRecord;
         this.pushLog(
           'step',
@@ -456,9 +562,11 @@ export class SimulatorController {
 
   public pause(): void {
     if (this.timerId !== null) {
-      clearInterval(this.timerId);
+      globalThis.clearInterval(this.timerId);
       this.timerId = null;
     }
+    this.instructionsPerSecond = 0;
+    this.ipsWindowCount = 0;
     SoundService.stopMotorHum();
     if (this.cpu.getStatus() === 'running') {
       this.cpu.setStatus('paused');
@@ -479,6 +587,7 @@ export class SimulatorController {
    */
   public reset(): void {
     this.pause();
+    this.skipBreakpointOnceLine = null;
     this.lastExecutedStep = null;
     this.cpu.loadProgram(this.currentCode);
     this.pushLog('info', 'Procesador, banderas (FLAGS = 0002H) y memoria reiniciados al estado inicial.');

@@ -93,7 +93,7 @@ const ThresholdSuitcaseSvg: React.FC<{ compact?: boolean }> = ({ compact = false
   </svg>
 );
 
-export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> = ({
+export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> = React.memo(({
   state,
   onSetPerspective,
   onSetViewedHallFloor,
@@ -1025,12 +1025,15 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Perspectiva ampliada del pasajero"
             onClick={e => e.stopPropagation()}
             className="w-full max-w-[720px] bg-white dark:bg-[#0b1322] border-2 border-cyan-500/40 rounded-xl shadow-2xl overflow-hidden"
           >
             <div className="px-3.5 py-2 bg-slate-100 dark:bg-[#0e1a2e] border-b border-slate-200 dark:border-cyan-500/25 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <User className="w-4 h-4 text-cyan-500" />
+                <User className="w-4 h-4 text-cyan-500" aria-hidden="true" />
                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Perspectiva del pasajero — Vista ampliada (sincronizada con Intel 8086)
                 </span>
@@ -1057,7 +1060,8 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
                 <button
                   type="button"
                   onClick={() => setExpandedModal(false)}
-                  className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-500"
+                  aria-label="Cerrar vista ampliada de perspectiva"
+                  className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1069,4 +1073,6 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
       )}
     </>
   );
-};
+});
+
+PassengerPerspectiveView.displayName = 'PassengerPerspectiveView';

@@ -1,249 +1,138 @@
-# 8086 Studio — Simulador Interactivo Intel 8086
+# 8086 Studio | SmartLift 8086 — Simulador Interactivo Intel 8086
 
-**8086 Studio** es una aplicación web interactiva, educativa y responsive diseñada para el aprendizaje práctico de la arquitectura de computadores, el microprocesador Intel 8086 y la programación en lenguaje ensamblador (ASM).
+**8086 Studio | SmartLift 8086** es una aplicación web educativa, modular y responsive diseñada para el aprendizaje práctico de la arquitectura del microprocesador **Intel 8086**, la programación en lenguaje ensamblador (ASM) y el control electromecánico real mediante puertos de entrada/salida (`IN` / `OUT`).
 
-Toda la simulación se ejecuta 100% en el navegador del usuario en tiempo real, sin requerir servidores locales, aplicaciones de escritorio, emuladores pesados ni bases de datos externas.
-
----
-
-## 🚀 Características Principales
-
-### 1. Editor de Código Ensamblador Dual
-- **Monaco Editor para Computadoras:** Resaltado de sintaxis nativo para 8086, detección de comentarios con `;`, autocompletado de mnemónicos y registros, numeración de líneas y visualización de la línea en ejecución.
-- **Editor Táctil para Dispositivos Móviles:** Barra de accesos directos táctiles (`MOV`, `ADD`, `SUB`, `JMP`, `AX`, `BX`, `CX`, `DX`, `[`, `]`, `,`, `;`) optimizada para teléfonos inteligentes y tabletas sin desbordamientos horizontales.
-- **Herramientas del Editor:**
-  - Carga de archivos `.asm` o `.txt` desde el dispositivo.
-  - Descarga del código fuente desarrollado en formato `.asm`.
-  - Validación sintáctica y semántica de operandos.
-  - Biblioteca integrada con 12 ejemplos pedagógicos precargados.
-  - Limpieza rápida del área de trabajo.
-
-### 2. Panel Completo de Registros Intel 8086
-- **Sincronización Real de 16 y 8 bits:**
-  - `AX` sincronizado bidireccionalmente con `AH` (byte alto) y `AL` (byte bajo).
-  - `BX` sincronizado con `BH` y `BL`.
-  - `CX` sincronizado con `CH` y `CL`.
-  - `DX` sincronizado con `DH` y `DL`.
-- **Registros de Segmento:** `CS` (Código), `DS` (Datos), `SS` (Pila), `ES` (Extra).
-- **Registros de Puntero e Índice:** `SP` (Stack Pointer), `BP` (Base Pointer), `SI` (Source Index), `DI` (Destination Index), `IP` (Instruction Pointer).
-- **Formatos de Visualización:**
-  - Alternador en un clic entre **Hexadecimal**, **Decimal** (con y sin signo) y **Binario**.
-  - Registro de valores iniciales, valores anteriores y valores actuales con transiciones animadas.
-
-### 3. Registro FLAGS (Banderas)
-- Semántica auténtica del Intel 8086:
-  - **CF** (Carry Flag)
-  - **PF** (Parity Flag — paridad del byte inferior)
-  - **AF** (Auxiliary Carry Flag — acarreo BCD bit 3 a 4)
-  - **ZF** (Zero Flag)
-  - **SF** (Sign Flag — bit más significativo)
-  - **TF** (Trap Flag)
-  - **IF** (Interrupt Flag)
-  - **DF** (Direction Flag)
-  - **OF** (Overflow Flag — desbordamiento con signo)
-- Resaltado visual en **Amarillo** con indicador pulsante ante cualquier alteración de banderas en cada instrucción.
-
-### 4. Memoria de 1 MiB y Pila (Stack)
-- **Espacio Direccionable de 1 MiB (0x00000 a 0xFFFFF):**
-  - Cálculo de dirección física: `Dirección Física = (Segmento × 16) + Desplazamiento`.
-  - Formato **Little-Endian**: almacenamiento de palabras con byte de menor peso en la dirección baja.
-  - Navegación rápida por Segmento:Desplazamiento o dirección física, con saltos preconfigurados a `DS:0000`, `SS:SP` y `CS:IP`.
-  - Renderizado paginado ultra fluido para mantener 60 FPS sin saturación de memoria en el DOM.
-- **Visor Visual de Pila (Stack):**
-  - Muestra el crecimiento descendente de la pila según el puntero `SP`.
-  - Visualización del tope de pila actual y desglose de bytes de cada palabra apilada.
-- **Resaltado en Violeta** para cada posición de memoria modificada durante la ejecución.
-
-### 5. Historial de Ejecución y Comparador de Estados
-- Registro detallado paso a paso con explicación didáctica en lenguaje natural de la operación realizada.
-- Visualización de deltas: valores anteriores vs nuevos de registros, banderas modificadas y direcciones de memoria alteradas.
-- **Modal de Comparación:** Permite contrastar de un vistazo el estado inicial de la máquina frente al estado actual/final.
-
-### 6. Controles de Ejecución y Deshacer (Undo)
-- **Ejecutar:** Modo automático a velocidad configurable (50 ms a 1500 ms por instrucción).
-- **Paso a Paso:** Procesa exactamente una instrucción por interacción.
-- **Retroceder un Paso (Undo Completo):** Restaura íntegramente los registros, las banderas, las posiciones de memoria y el puntero IP del paso anterior.
-- **Pausar / Detener / Reiniciar:** Control total sobre la máquina simulada.
-- **Protección contra Bucles Infinitos:** Límite configurable de pasos para evitar bloqueos del navegador en bucles `JMP` no controlados.
+Toda la simulación se ejecuta 100 % en el navegador en tiempo real sin servidores externos, conservando tanto las vistas clásicas del emulador (**Emulador** y **Extendida**) como el laboratorio integrado **SmartLift 8086** en modo oscuro y modo claro.
 
 ---
 
-## 🎨 Sistema Visual de Colores y Accesibilidad
+## Características Principales
 
-| Color | Elemento | Significado |
-| :--- | :--- | :--- |
-| 🟢 **Verde** | Registro modificado | El registro acaba de cambiar de valor en la instrucción actual |
-| 🔵 **Azul** | Próxima instrucción | Apuntada por el registro IP para ser ejecutada |
-| 🟡 **Amarillo** | Bandera modificada | Una o varias banderas del registro FLAGS fueron alteradas |
-| 🔴 **Rojo** | Error de ejecución | Error de sintaxis, división por cero o desbordamiento |
-| 🟣 **Violeta** | Memoria modificada | Dirección de memoria que ha sido leída/escrita recientemente |
-| ⚪ **Gris** | Elemento sin cambios | Registros y memoria en estado estable |
+### 1. Espacio de Trabajo Modular de 8 Paneles Independientes
+En la vista **SmartLift**, la interfaz se organiza en 8 paneles independientes administrables desde la barra superior de paneles:
 
----
+1. **Editor ASM (Intel 8086)** — Monaco Editor con resaltado de sintaxis, autocompletado, ayuda contextual al pasar el cursor, puntos de interrupción en el margen izquierdo, recuperación automática de borrador y confirmación antes de descartar cambios.
+2. **Registros y Banderas (8086)** — `AX`–`DX` (`AH`/`AL`..`DH`/`DL`), `CS`/`DS`/`SS`/`ES`, `IP`/`SP`/`BP`/`SI`/`DI`, las 9 banderas `FLAGS` con indicadores numéricos (`0`/`1`) y resaltado temporal de cambios, formatos `HEX`/`DEC`/`BIN` y botón de copiado rápido.
+3. **Herramientas técnicas** — Pestañas integradas de **Memoria 1 MiB + Desensamblado**, **Pila (`SS:SP`)**, **Variables**, **Código máquina**, **Historial** (con buscador, filtros por categoría y exportación CSV) y **Pasajeros / Escenarios**.
+4. **Edificio y ascensor 3D** — Corte arquitectónico de 5 niveles (`PB`–`P4`) con cabina, motor, poleas, cables, contrapeso sincronizado, puertas y pasajeros.
+5. **Perspectiva del pasajero** — Vista 2.5D/3D sincronizada de **Pasillo** y **Cabina** con transición automática al abordar/bajar y botones reales diferenciados.
+6. **Hardware y fallos (`IN` / `OUT`)** — Sensores de posición (`13h`), carga (`14h–15h`), puertas (`16h`), simulador de fallos (sensor de piso, puerta abierta/cerrada, obstáculo, sobrecarga >450 kg, fallo de motor, corte eléctrico), `STOP` y `RESET` de mantenimiento (`17h`).
+7. **Consola ASCII (`INT 21h`)** — Entrada/salida de caracteres ASCII con aviso visible incluso cuando el panel está oculto, registro de eventos y auto-scroll inteligente que respeta la lectura manual.
+8. **Monitor IN/OUT** — Trazabilidad en tiempo real generada únicamente por instrucciones `IN` y `OUT` reales ejecutadas por la CPU, con filtros (`Cambios`, `Todos`, `IN`, `OUT`) y exportación a CSV.
 
-## 📚 Repertorio de Instrucciones 8086 Soportado
-
-- **Transferencia de Datos:** `MOV`, `XCHG`, `LEA`
-- **Aritmética:** `ADD`, `ADC`, `SUB`, `SBB`, `MUL`, `IMUL`, `DIV`, `IDIV`, `INC`, `DEC`, `NEG`
-- **Lógica:** `AND`, `OR`, `XOR`, `NOT`, `TEST`
-- **Comparación:** `CMP`
-- **Saltos y Bucles:** `JMP`, `JE`, `JZ`, `JNE`, `JNZ`, `JC`, `JB`, `JNC`, `JAE`, `JA`, `JBE`, `JG`, `JL`, `JGE`, `JLE`, `LOOP`, `LOOPE`, `LOOPNE`
-- **Pila y Procedimientos:** `PUSH`, `POP`, `CALL`, `RET`
-- **Desplazamientos y Rotaciones:** `SHL`, `SAL`, `SHR`, `SAR`, `ROL`, `ROR`
-- **Control del Procesador:** `NOP`, `HLT`, `CLC`, `STC`, `CLI`, `STI`, `CLD`, `STD`
-- **Directivas de Ensamblador:** `DB` (Define Byte), `DW` (Define Word), `ORG` (Origen de desplazamiento), `BYTE PTR`, `WORD PTR`
+Cada panel admite:
+- **Minimizar / Restaurar**, **Maximizar / Restaurar** (o salir con `Escape`), **Ocultar / Volver a mostrar**.
+- **Redimensionamiento** por arrastre con `requestAnimationFrame`, con **flechas del teclado** sobre cada separador y **doble clic / `Enter` / `Home`** para restablecer proporciones.
+- **Reordenamiento por arrastre** entre zonas (deshabilitable activando el bloqueo de distribución).
+- **Escala individual** (`85 %` a `125 %`) y recuperación rápida del tamaño original.
+- **Reclamación automática de espacio** sin huecos vacíos y pantalla de recuperación si se ocultan todos los paneles.
 
 ---
 
-## 🏗️ Arquitectura de Software (MVC Estricto)
+### 2. Distribuciones Predefinidas y Personalizadas
 
-El proyecto implementa una arquitectura Modelo-Vista-Controlador (MVC) desacoplada orientada a objetos:
+| Distribución | Propósito |
+| :--- | :--- |
+| **General** | Equilibrio completo (~35 % / 30 % / 35 %, fila inferior ~19 %) con los 8 paneles disponibles. |
+| **Programación** | Prioridad al editor ASM, registros, herramientas técnicas, consola y monitor de puertos con vista secundaria del edificio. |
+| **Simulación** | Prioridad al edificio 3D, perspectiva del pasajero y panel de hardware con monitor IN/OUT; editor oculto. |
+| **Depuración** | Editor ASM, registros, banderas, memoria/pila/variables/historial, consola y monitor IN/OUT. |
+| **Exposición** | Modo de presentación universitaria con panel HUD de telemetría grande (piso actual, destino, dirección, puertas, pasajeros, peso, motor, alarmas y estado CPU), controles esenciales y pantalla completa. |
+| **Personalizada** | Permite **guardar, renombrar, duplicar, aplicar y eliminar** distribuciones propias con persistencia versionada y validada en `localStorage`. |
 
-```
+---
+
+### 3. Comunicación Real Intel 8086 mediante Puertos (`IN` / `OUT`)
+
+La interfaz gráfica nunca mueve la cabina directamente: los botones y sensores escriben en el bus virtual (`IOPortBus.ts`) y el programa `src/programs/ascensor.asm` decide los comandos de salida:
+
+| Dirección | Tipo | Descripción |
+| :--- | :---: | :--- |
+| `10h` | `IN` | Botones interiores de cabina (`b0..b4` = `PB..P4`) |
+| `11h` | `IN` | Llamadas exteriores de subida ↑ (`b0..b3`) |
+| `12h` | `IN` | Llamadas exteriores de bajada ↓ (`b1..b4`) |
+| `13h` | `IN` | Sensores de posición magnéticos (`b0..b4` = `PB..P4`) |
+| `14h–15h` | `IN` | Peso total en cabina en kg (16 bits, límite 450 kg) |
+| `16h` | `IN` | Puertas y seguridad (`b0` abierta, `b1` cerrada, `b2` obstáculo, `b3` sobrecarga, `b4–b5` límites, `b6` movimiento) |
+| `17h` | `IN` | `STOP` (`b0`), alimentación 220V (`b1`), `RESET` (`b2`), alarma cabina (`b3`) |
+| `18h–19h` | `IN` | Reloj / temporizador virtual de 16 bits |
+| `1Ah` | `IN` | Botones de apertura/cierre de puertas y ventilador |
+| `20h` | `OUT` | Motor principal (`00h` detener, `01h` subir, `02h` bajar) |
+| `21h` | `OUT` | Motor de puertas (`00h` detener, `01h` abrir, `02h` cerrar) |
+| `22h` | `OUT` | Indicador digital (piso, dirección, falla y sobrecarga) |
+| `23h–26h` | `OUT` | Iluminación (`23h`), alarma (`24h`), ventilador (`25h`) y freno (`26h`) |
+| `27h–29h` | `OUT` | Confirmaciones (ACK) de botones atendidos y `RESET` |
+
+---
+
+### 4. Controles de Calidad de Vida y Accesibilidad
+
+- **Puntos de interrupción (Breakpoints):** Clic en el margen izquierdo del editor ASM para pausar la ejecución automática al llegar a una línea.
+- **Indicador IPS en vivo:** Muestra las instrucciones ejecutadas por segundo (`ins/s`).
+- **Control independiente de tipografía:** Ajustes separados para el tamaño de letra del editor (`12–20 px`) y de la interfaz (`12–16 px`), manteniendo mínimos legibles.
+- **Modo de bajo consumo (Eco) y control de animaciones:** Pausa animaciones CSS y reduce la frecuencia de repintado sin alterar la física ni la lógica del 8086; respeta `prefers-reduced-motion`.
+- **Bloqueo de distribución:** Evita arrastrar paneles o mover separadores accidentalmente durante exposiciones.
+- **Exportación CSV y copiado rápido:** Exporta historial y monitor IN/OUT a CSV, y copia valores de registros o direcciones `CS:IP` en un clic.
+- **Accesibilidad:** Nombres accesibles (`aria-label`) en controles de icono, redimensionamiento de separadores con teclado, anillos de enfoque visibles e indicadores textuales/icónicos adicionales al color.
+
+---
+
+### 5. Atajos de Teclado Configurables
+
+Los atajos se pueden personalizar desde el botón de teclado en la barra de herramientas de SmartLift (usan `Alt+` por defecto para evitar conflictos con Monaco Editor y el navegador):
+
+| Atajo por defecto | Acción |
+| :--- | :--- |
+| `Alt+R` | Ejecutar CPU 8086 |
+| `Alt+P` | Pausar ejecución |
+| `Alt+S` | Avanzar 1 instrucción (Paso) |
+| `Alt+B` | Retroceder 1 instrucción (Undo) |
+| `Alt+X` | Reiniciar CPU |
+| `Alt+F` | Entrar / salir de pantalla completa |
+| `Alt+0` | Restaurar distribución predeterminada |
+| `Escape` | Salir de un panel maximizado (respetando modales y controles de Monaco) |
+
+---
+
+## Arquitectura del Proyecto
+
+```text
 src/
-├── models/                # [MODEL] Entidades y estado del procesador
-│   ├── Registers.ts       # Registros 8086 y sincronización 16b / 8b
-│   ├── Flags.ts           # Registro FLAGS y definición de bits
-│   ├── Memory.ts          # Espacio de 1 MiB, direccionamiento físico y little-endian
-│   ├── Instruction.ts     # AST y tipos de operandos (registro, memoria, inmediato)
-│   ├── HistoryStep.ts     # Registros de historial, deltas y snapshots
-│   └── CPUState.ts        # Modelo de estado global y ciclo de CPU
-├── core/                  # [MOTOR DE SIMULACIÓN]
-│   ├── Lexer.ts           # Análisis léxico y segmentación de líneas
-│   ├── Parser.ts          # Análisis sintáctico, resolución de etiquetas y bytes
-│   ├── ALU.ts             # Unidad Aritmético-Lógica (operaciones y cálculo de FLAGS)
-│   ├── AddressResolver.ts # Cálculo de dirección efectiva [BX+SI+disp] y LEA
-│   └── CPU.ts             # Motor central de ejecución, paso a paso y desapilado
-├── controllers/           # [CONTROLLER] Coordinación de eventos y bucle
-│   └── SimulatorController.ts # Ejecución automática, timers, pausa y protección
-├── dao/                   # [DAO] Persistencia de datos local
-│   └── LocalStorageDAO.ts # Almacenamiento en LocalStorage de proyectos y ajustes
-├── services/              # [SERVICIOS]
-│   ├── AsmFileService.ts  # Carga y descarga de archivos .asm
-│   └── ExamplePrograms.ts # Catálogo pedagógico de 12 programas con explicaciones
-├── hooks/                 # [HOOKS] Integración reactiva
-│   ├── useSimulator.ts    # Enlace entre SimulatorController y estado React
-│   ├── useTheme.ts        # Gestión de modo oscuro y claro
-│   └── useResponsive.ts   # Detección de vista (móvil, tablet, escritorio)
-├── utils/                 # [UTILIDADES]
-│   ├── Formatters.ts      # Conversiones a Hex (H), Decimal (±) y Binario
-│   ├── Colors.ts          # Tokens de diseño y colores semánticos
-│   └── Validators.ts      # Validación de sintaxis y literales numéricos
-├── components/            # [COMPONENTES VISUALES REUTILIZABLES]
-│   ├── editor/            # AsmEditor (Monaco + Editor táctil móvil)
-│   ├── registers/         # RegisterCard y RegisterPanel
-│   ├── flags/             # FlagsPanel
-│   ├── memory/            # MemoryPanel (Volcado Hex + Visor de Pila)
-│   ├── history/           # HistoryPanel y StateComparisonModal
-│   ├── controls/          # ControlToolbar
-│   ├── reference/         # QuickReferenceModal
-│   └── examples/          # ExamplesModal
-├── views/                 # [VISTAS]
-│   ├── Header.tsx         # Barra de navegación superior
-│   ├── DesktopLayout.tsx  # Distribución multipanel para computadoras
-│   └── MobileLayout.tsx   # Distribución por pestañas para móviles y tablets
-├── tests/                 # [PRUEBAS UNITARIAS AUTOMATIZADAS]
-│   ├── registers.test.ts  # Pruebas de sincronización AX/AH/AL, BX, CX, DX
-│   ├── alu.test.ts        # Pruebas de ALU y cálculo exacto de FLAGS
-│   ├── memory.test.ts     # Pruebas de memoria little-endian y pila
-│   ├── instructions.test.ts # Pruebas de ejecución de instrucciones y saltos
-│   ├── undo.test.ts       # Pruebas de retroceso de instrucción (Undo)
-│   └── parser.test.ts     # Pruebas de análisis sintáctico y operandos
-├── App.tsx                # Orquestador principal de la vista
-├── index.css              # Estilos base Tailwind y barras de desplazamiento
-└── main.tsx               # Punto de entrada de la aplicación
+├── core/                  # CPU 8086, ALU, Lexer, Parser, MachineCodeEncoder, Disassembler, IOPortBus
+├── devices/               # SmartLiftDevice (física, sensores, actuadores, pasajeros, fallos)
+├── programs/              # ascensor.asm (controlador real en ensamblador 8086)
+├── controllers/           # SimulatorController (ejecución continua/clásica, breakpoints, IPS, Undo)
+├── models/                # Registers, Flags, Memory (1 MiB), Instruction, HistoryStep, CPUState
+├── types/                 # workspace.ts (esquema versionado de paneles, dimensiones y ajustes)
+├── config/                # workspacePresets.ts (metadatos, presets y validación estricta)
+├── hooks/                 # useSimulator, useWorkspaceLayout, useLayoutPersistence, usePanelResize, useAdaptiveScale, useKeyboardShortcuts
+├── components/
+│   ├── workspace/         # WorkspaceGrid, WorkspacePanel, WorkspaceToolbar, ModularPanelDock, AdaptivePanelBox, PanelWindowControls, ResizeSplitter, PresentationHud
+│   ├── smartlift/         # BuildingShaftView, PassengerPerspectiveView, HardwarePanel, CompactRegistersPanel, SmartLiftTechTabs, BottomConsoleAndPorts
+│   └── ...                # AsmEditor, MemoryPanel, HistoryPanel, VariablesWindow, ExamplesModal, QuickReferenceModal
+├── views/                 # Header, SmartLiftLayout, Emu8086Layout, DesktopLayout, MobileLayout
+└── tests/                 # 10 suites de pruebas unitarias (76 pruebas con Vitest)
 ```
 
 ---
 
-## 🧪 Pruebas Unitarias Automatizadas
-
-El proyecto incluye 27 pruebas unitarias desarrolladas con **Vitest**:
+## Instalación, Pruebas y Ejecución Local
 
 ```bash
-# Ejecutar todas las pruebas unitarias:
-npm run test
+# 1. Instalar dependencias
+npm install
 
-# Ejecutar pruebas en modo observador:
-npm run test:watch
+# 2. Ejecutar el servidor de desarrollo
+npm run dev
+
+# 3. Ejecutar pruebas unitarias (Vitest)
+npm test
+
+# 4. Compilar para producción (TypeScript + Vite)
+npm run build
+
+# 5. Ejecutar análisis estático (Oxlint)
+npm run lint
 ```
 
-Cobertura de pruebas:
-- Sincronización entre registros de 16 bits y sus mitades de 8 bits.
-- Operaciones de la ALU y actualización fiel de banderas (`CF`, `ZF`, `SF`, `OF`, `PF`, `AF`).
-- Regla 8086: `INC` y `DEC` **no** afectan la bandera de acarreo `CF`.
-- Operaciones de multiplicación (`MUL`, `IMUL`) con almacenamiento en `DX:AX`.
-- Detección y captura de división por cero (`DIV`, `IDIV`).
-- Direccionamiento de memoria físico en 20 bits y almacenamiento Little-Endian.
-- Operaciones de pila `PUSH` y `POP` con movimiento del puntero `SP`.
-- Saltos condicionales (`JE`, `JL`, `JG`, etc.) y bucles (`LOOP`).
-- Retroceso de pasos (`stepBackward`), verificando la restauración íntegra del procesador.
-
----
-
-## 🛠️ Instalación y Ejecución Local
-
-1. Clonar el repositorio o descargar el código:
-   ```bash
-   git clone https://github.com/tu-usuario/8086-studio.git
-   cd 8086-studio
-   ```
-
-2. Instalar las dependencias:
-   ```bash
-   npm install
-   ```
-
-3. Iniciar el servidor de desarrollo:
-   ```bash
-   npm run dev
-   ```
-   Abrir en el navegador en la URL indicada (habitualmente `http://localhost:5173`).
-
-4. Compilar para producción:
-   ```bash
-   npm run build
-   ```
-
----
-
-## 🌐 Despliegue en Vercel
-
-El proyecto está 100% optimizado para su despliegue estático e instantáneo en **Vercel**:
-
-- **No requiere backend ni bases de datos externas.**
-- **No depende de claves API ni variables secretas.**
-- **Cada visitante cuenta con una simulación completamente aislada e independiente en su navegador.**
-- **Totalmente compatible con enlaces HTTPS públicos.**
-
-### Pasos para desplegar en Vercel:
-
-1. **Vía Interfaz Web de Vercel:**
-   - Sube este repositorio a tu cuenta de GitHub.
-   - En [vercel.com](https://vercel.com), haz clic en **"Add New Project"** e importa el repositorio `8086-studio`.
-   - Vercel detectará automáticamente la configuración de **Vite**:
-     - *Build Command:* `npm run build`
-     - *Output Directory:* `dist`
-     - *Install Command:* `npm install`
-   - Haz clic en **"Deploy"**. Tu aplicación estará publicada y disponible públicamente en pocos segundos.
-
-2. **Vía Vercel CLI:**
-   ```bash
-   npm i -g vercel
-   vercel
-   ```
-
----
-
-## ⚠️ Transparencia y Limitaciones Reales
-
-Conforme a los criterios pedagógicos y de diseño:
-1. **Intérprete de código fuente frente a emulador binario:** El simulador interpreta directamente el código fuente ensamblador. Para evitar confusiones, el registro **IP (Instruction Pointer)** no muestra el número de línea de texto como si fuera una dirección binaria; calcula y refleja el desplazamiento en bytes acumulado por las instrucciones dentro del segmento de código (`CS`).
-2. **Repertorio estricto del Intel 8086 original:** No se admiten instrucciones pertenecientes exclusivamente a procesadores posteriores (como `ENTER`, `LEAVE`, `POPA`, `POPFD` o registros extendidos de 32 bits `EAX`), garantizando fidelidad con la enseñanza de la arquitectura 8086 original.
-3. **Pila:** La pila se ubica dentro del segmento `SS` con puntero `SP`, decrementándose en 2 bytes por palabra apilada en orden little-endian.
-
----
-
-## 📄 Licencia
-
-Este proyecto es de código abierto con propósitos educativos. Desarrollado con esmero pedagógico para la comunidad de estudiantes y entusiastas de la arquitectura de computadores.
+> **Nota sobre compatibilidad:** 8086 Studio es un simulador educativo propio del Intel 8086; no afirma compatibilidad 1:1 con todos los binarios externos de EMU8086, y las protecciones de SmartLift tienen fines estrictamente académicos.
