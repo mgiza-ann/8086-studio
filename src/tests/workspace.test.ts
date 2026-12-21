@@ -149,7 +149,7 @@ describe('Modular Panel Operations (Maximize, Minimize, Hide All, Resize Limits,
   it('minimizes panels and reclaims bottom row space when all bottom panels are minimized', () => {
     let state = createDefaultWorkspaceState();
     const initialZones = computeEffectiveZoneShares(state);
-    expect(initialZones.bottomPct).toBe(19);
+    expect(initialZones.bottomPct).toBe(22);
 
     state = workspaceLayoutReducer(state, { type: 'TOGGLE_MINIMIZE', panelId: 'console' });
     state = workspaceLayoutReducer(state, { type: 'TOGGLE_MINIMIZE', panelId: 'ports' });
@@ -162,7 +162,7 @@ describe('Modular Panel Operations (Maximize, Minimize, Hide All, Resize Limits,
     // Restoring minimized panel
     state = workspaceLayoutReducer(state, { type: 'TOGGLE_MINIMIZE', panelId: 'console' });
     expect(state.panels.console.minimized).toBe(false);
-    expect(computeEffectiveZoneShares(state).bottomPct).toBe(19);
+    expect(computeEffectiveZoneShares(state).bottomPct).toBe(22);
   });
 
   it('handles hiding all 8 panels and restoring the full workspace cleanly', () => {
@@ -195,7 +195,7 @@ describe('Modular Panel Operations (Maximize, Minimize, Hide All, Resize Limits,
 
     // Double-click splitter reset
     state = workspaceLayoutReducer(state, { type: 'RESET_SPLITTER', splitter: 'bottom' });
-    expect(state.dimensions.bottomPct).toBe(19);
+    expect(state.dimensions.bottomPct).toBe(22);
 
     // Layout lock prevents dimension & reorder changes
     state = workspaceLayoutReducer(state, { type: 'TOGGLE_LOCK_LAYOUT' });
@@ -235,7 +235,7 @@ describe('Built-in & Custom Presets', () => {
     expect(state.dimensions.leftPct).toBe(35);
     expect(state.dimensions.centerPct).toBe(30);
     expect(state.dimensions.rightPct).toBe(35);
-    expect(state.dimensions.bottomPct).toBe(19);
+    expect(state.dimensions.bottomPct).toBe(22);
 
     state = workspaceLayoutReducer(state, { type: 'APPLY_PRESET', presetId: 'programming' });
     expect(state.panels.editor.visible).toBe(true);
@@ -257,6 +257,8 @@ describe('Built-in & Custom Presets', () => {
     expect(state.activePreset).toBe('presentation');
     expect(state.panels.building.visible).toBe(true);
     expect(state.panels.perspective.visible).toBe(true);
+    expect(state.panels.registers.visible).toBe(true);
+    expect(state.panels.ports.visible).toBe(true);
   });
 
   it('supports saving, renaming, duplicating, restoring, and deleting custom presets', () => {

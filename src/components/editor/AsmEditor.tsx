@@ -783,23 +783,23 @@ export const AsmEditor: React.FC<AsmEditorProps> = React.memo(
               </div>
             )
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500 dark:text-slate-400">
-              <div className="flex items-center gap-3 font-mono">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <div className="flex items-center gap-2 font-mono shrink-0">
                 <span>{codeLines.length} líneas</span>
-                <span className="hidden sm:inline">Clic en margen izq. = Breakpoint</span>
+                <span className="hidden 2xl:inline">Clic margen = Breakpoint</span>
               </div>
               {nextLine && nextInstructionText ? (
-                <div className="flex items-center gap-1.5">
-                  <Play className="w-3.5 h-3.5 text-blue-500 fill-current" aria-hidden="true" />
-                  <span className="font-semibold text-blue-600 dark:text-blue-400">
-                    Próxima (L{nextLine}):
+                <div className="flex items-center gap-1 min-w-0 truncate">
+                  <Play className="w-3 h-3 text-blue-500 fill-current shrink-0" aria-hidden="true" />
+                  <span className="font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                    L{nextLine}:
                   </span>
-                  <code className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-blue-500/10 px-1.5 py-0.5 rounded">
+                  <code className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-blue-500/10 px-1.5 py-0 rounded truncate">
                     {nextInstructionText}
                   </code>
                 </div>
               ) : (
-                <span>Listo para escribir y ejecutar código ensamblador Intel 8086</span>
+                <span className="truncate">Listo para ensamblar y ejecutar (8086)</span>
               )}
             </div>
           )}

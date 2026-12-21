@@ -159,6 +159,12 @@ export const WorkspaceGrid: React.FC<WorkspaceGridProps> = React.memo(
             let flexStyle: React.CSSProperties | undefined;
             if (isMin) {
               flexStyle = { flex: '0 0 auto' };
+            } else if (id === 'registers' && expandedIds.length === 2 && zone === 'left') {
+              // Keep all 9 FLAGS + AX..DX + IP..DI 100% visible without clipping or empty void
+              flexStyle = { flex: '0 0 auto', minHeight: 0 };
+            } else if (id === 'hardware' && expandedIds.length === 2 && zone === 'right') {
+              // Keep Sensors 13h, Load 14h, Faults, STOP & RESET 100% visible while Perspective fills top space
+              flexStyle = { flex: '0 0 auto', minHeight: 0 };
             } else if (useSplit) {
               const weight =
                 expandedPos === 0

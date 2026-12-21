@@ -160,15 +160,14 @@ export const AsciiConsolePanel: React.FC<AsciiConsolePanelProps> = React.memo(
             <div
               ref={scrollBoxRef}
               onScroll={handleScroll}
-              className="flex-1 min-h-0 overflow-y-auto p-2 bg-slate-950 text-emerald-400 font-mono text-[12px] leading-relaxed"
+              className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5 bg-slate-950 text-emerald-400 font-mono text-[11.5px] leading-snug"
             >
               {screenOutput ? (
                 <pre className="whitespace-pre-wrap break-words font-mono">{screenOutput}</pre>
               ) : (
                 <div className="text-slate-400 space-y-0.5">
-                  <div>&gt; 8086 STUDIO | SmartLift</div>
-                  <div>&gt; Presiona Ejecutar para iniciar ascensor.asm.</div>
-                  <div>&gt; Escribe 0–4 abajo para solicitar un piso vía INT 21h (ASCII).</div>
+                  <div>&gt; 8086 STUDIO | SmartLift listo — pulsa Ejecutar para iniciar ascensor.asm.</div>
+                  <div>&gt; Escribe 0–4 abajo para solicitar un piso por teclado (INT 21h ASCII).</div>
                 </div>
               )}
               {waitingForInput && (
@@ -368,7 +367,7 @@ export const PortsMonitorPanel: React.FC<PortsMonitorPanelProps> = React.memo(
                     title={`Paso #${ev.stepNumber} · ${ev.instructionText} · Dec: ${ev.value} · Componente: ${ev.component}`}
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                   >
-                    <td className="px-2 py-1 whitespace-nowrap">
+                    <td className="px-2 py-0.5 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center gap-1 font-bold ${
                           isIn
@@ -384,19 +383,19 @@ export const PortsMonitorPanel: React.FC<PortsMonitorPanelProps> = React.memo(
                         {ev.direction}
                       </span>
                     </td>
-                    <td className="px-2 py-1 font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                    <td className="px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
                       {portStr}
                     </td>
-                    <td className="px-2 py-1 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <td className="px-2 py-0.5 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                       {hexStr}
                     </td>
-                    <td className="px-2 py-1 text-slate-600 dark:text-slate-400 whitespace-nowrap hidden sm:table-cell">
+                    <td className="px-2 py-0.5 text-slate-600 dark:text-slate-400 whitespace-nowrap hidden sm:table-cell">
                       {ev.value}
                     </td>
-                    <td className="px-2 py-1 text-slate-600 dark:text-slate-300 whitespace-nowrap text-[11px]">
+                    <td className="px-2 py-0.5 text-slate-600 dark:text-slate-300 whitespace-nowrap text-[11px]">
                       {formatBinGrouped(ev.value, ev.width)}
                     </td>
-                    <td className="px-2 py-1 font-sans text-slate-700 dark:text-slate-300">
+                    <td className="px-2 py-0.5 font-sans text-slate-700 dark:text-slate-300">
                       {ev.description}
                     </td>
                   </tr>

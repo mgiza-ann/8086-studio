@@ -5,7 +5,7 @@
 
 import { FaultType, FloorNumber } from '../devices/SmartLiftDevice';
 
-export const WORKSPACE_SCHEMA_VERSION = 2;
+export const WORKSPACE_SCHEMA_VERSION = 3;
 
 export type PanelId =
   | 'editor'
