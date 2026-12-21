@@ -261,7 +261,7 @@ export const BuildingShaftView: React.FC<BuildingShaftViewProps> = React.memo(({
           </div>
 
           {/* 5-STORY 3D CUTAWAY BUILDING + SHAFT */}
-          <div className="relative flex-1 flex min-h-[450px]">
+          <div className="relative flex-1 flex min-h-[260px]">
             {/* LEFT 53%: 5 ARCHITECTURAL 3D RECESSED FLOORS (4 down to PB) */}
             <div className="w-[53%] flex flex-col border-r-[6px] border-slate-500 dark:border-slate-600 shadow-[inset_-4px_0_10px_rgba(0,0,0,0.3)] relative">
               {FLOORS_TOP_DOWN.map(floor => {

@@ -47,7 +47,7 @@ const LazyFallback: React.FC = () => (
 
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
-  const { isDesktop } = useResponsive();
+  const { isDesktop, isShortViewport } = useResponsive();
 
   const {
     cpu,
@@ -120,7 +120,7 @@ export const App: React.FC = () => {
     setExternalMemoryJump({ segment, offset, nonce: Date.now() });
   }, []);
 
-  const isDesktopSmartLift = layoutMode === 'smartlift' && isDesktop;
+  const isDesktopSmartLift = layoutMode === 'smartlift' && isDesktop && !isShortViewport;
 
   return (
     <div
@@ -183,6 +183,7 @@ export const App: React.FC = () => {
             lastStep={lastStep}
             theme={theme}
             isMobile={!isDesktop}
+            allowScroll={isShortViewport}
             externalMemoryJump={externalMemoryJump}
             smartLift={smartLift}
             smartLiftState={smartLiftState}

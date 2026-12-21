@@ -93,6 +93,7 @@ interface SmartLiftLayoutProps {
   lastStep: HistoryStep | null;
   theme: 'dark' | 'light';
   isMobile: boolean;
+  allowScroll?: boolean;
   externalMemoryJump: MemoryJumpTarget | null;
   smartLift: SmartLiftDevice;
   smartLiftState: SmartLiftState;
@@ -148,6 +149,7 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
   lastStep,
   theme,
   isMobile,
+  allowScroll = false,
   externalMemoryJump,
   smartLift,
   smartLiftState,
@@ -909,7 +911,11 @@ export const SmartLiftLayout: React.FC<SmartLiftLayoutProps> = ({
   return (
     <div
       className={`flex flex-col font-sans ${
-        isMobile ? 'min-h-screen' : 'h-full min-h-0 overflow-hidden'
+        isMobile
+          ? 'min-h-screen'
+          : allowScroll
+            ? 'min-h-[660px] flex-1'
+            : 'h-full min-h-0 overflow-hidden'
       }`}
     >
       {/* Single Compact Unified Dock + Presets + Settings Row */}

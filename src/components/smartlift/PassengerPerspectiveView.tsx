@@ -159,9 +159,9 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
   const renderViewport = (large: boolean) => (
     <div
       className={`relative overflow-hidden bg-slate-950 select-none ${
-        large ? 'h-[490px] w-full rounded-b-xl' : 'flex-1 min-h-[190px] w-full'
+        large ? 'h-[490px] w-full rounded-b-xl' : 'flex-1 min-h-[180px] w-full'
       }`}
-      style={{ perspective: '900px' }}
+      style={{ perspective: '900px', containerType: 'size' }}
     >
       {/* ================================================================= */}
       {/* VIEW 1: CABINA (INTERIOR — 1-Point Perspective matching Image 1)  */}
@@ -442,17 +442,17 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           </button>
         </div>
 
-        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL (Chest-height, realistic compact spacing) */}
+        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL (Container-scaled for ALL computers & DPI) */}
         <div
           className="absolute z-30 rounded-md border-2 border-slate-400/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),2px_5px_12px_rgba(0,0,0,0.45)] flex flex-col items-center overflow-hidden"
           style={{
-            left: large ? '68%' : '67.6%',
-            width: large ? '18.5%' : '19.2%',
+            left: large ? '68%' : '67.5%',
+            width: large ? '18.5%' : '19.5%',
             top: '48%',
             transform: 'translateY(-50%)',
-            maxHeight: '82%',
-            padding: large ? '9px 8px' : '5px 5px',
-            gap: large ? '8px' : '5px',
+            maxHeight: '84%',
+            padding: large ? '9px 8px' : 'clamp(3px, 2.2cqh, 7px) clamp(3px, 1.5cqw, 6px)',
+            gap: large ? '8px' : 'clamp(3px, 2cqh, 7px)',
             background: 'linear-gradient(165deg, #f1f5f9 0%, #cbd5e1 48%, #94a3b8 100%)',
           }}
         >
@@ -460,10 +460,10 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           <div className="w-full bg-[#070b10] border border-slate-600 rounded py-0.5 px-1 flex flex-col items-center justify-center shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)] shrink-0">
             <div className="flex items-center justify-center gap-1 leading-none">
               {state.powerOk && dirSymbol && (
-                <span className="text-[9px] text-emerald-400 font-bold">{dirSymbol}</span>
+                <span className="text-[clamp(7px,3.6cqh,11px)] text-emerald-400 font-bold">{dirSymbol}</span>
               )}
               <span
-                className={`font-mono ${large ? 'text-lg' : 'text-[clamp(11px,1.5vh,14px)]'} font-black leading-none ${
+                className={`font-mono ${large ? 'text-lg' : 'text-[clamp(10px,6cqh,16px)]'} font-black leading-none ${
                   !state.powerOk
                     ? 'text-slate-700'
                     : state.displayFault || state.displayOverload
@@ -484,7 +484,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           {/* 2-Column 3D Embossed Metallic Round Floor Buttons (P4, P3, P2, P1, PB -> Port 10h) */}
           <div
             className={`grid grid-cols-2 place-items-center shrink-0 ${
-              large ? 'gap-2' : 'gap-x-1.5 gap-y-1'
+              large ? 'gap-2' : 'gap-x-[clamp(3px,1.5cqw,8px)] gap-y-[clamp(2px,1.5cqh,6px)]'
             }`}
           >
             {CABIN_BUTTON_FLOORS.map(floor => {
@@ -499,7 +499,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
                   className={`${
                     large
                       ? 'w-8 h-8 text-[11px] border-2'
-                      : 'w-[clamp(19px,2.5vh,24px)] h-[clamp(19px,2.5vh,24px)] text-[clamp(7.5px,1vh,9.5px)] border-[1.5px]'
+                      : 'w-[clamp(16px,10.2cqh,26px)] h-[clamp(16px,10.2cqh,26px)] text-[clamp(7px,3.9cqh,10px)] border-[1.5px]'
                   } rounded-full font-mono font-black flex items-center justify-center leading-none transition-all active:scale-90 ${
                     floor === 0 ? 'col-span-2 mx-auto' : ''
                   } ${
@@ -517,14 +517,14 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           </div>
 
           {/* Service Controls positioned right beneath PB inside the stainless-steel plate */}
-          <div className="w-full grid grid-cols-2 gap-1 pt-1 border-t border-slate-500/35 shrink-0">
+          <div className="w-full grid grid-cols-2 gap-[clamp(2px,0.9cqh,4px)] pt-[clamp(2px,1.2cqh,5px)] border-t border-slate-500/35 shrink-0">
             <button
               type="button"
               onClick={onPressDoorOpen}
               aria-label="Abrir puertas de cabina"
               title="Abrir puertas (Puerto 1Ah bit 0)"
               className={`${
-                large ? 'h-6 text-[9px]' : 'h-[clamp(14px,1.9vh,18px)] text-[8px]'
+                large ? 'h-6 text-[9px]' : 'h-[clamp(12px,6.8cqh,20px)] text-[clamp(6.5px,3.2cqh,9px)]'
               } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.doorOpenButtonTimer > 0
                   ? 'bg-cyan-400 text-slate-950 border-cyan-100'
@@ -539,7 +539,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
               aria-label="Cerrar puertas de cabina"
               title="Cerrar puertas (Puerto 1Ah bit 1)"
               className={`${
-                large ? 'h-6 text-[9px]' : 'h-[clamp(14px,1.9vh,18px)] text-[8px]'
+                large ? 'h-6 text-[9px]' : 'h-[clamp(12px,6.8cqh,20px)] text-[clamp(6.5px,3.2cqh,9px)]'
               } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.doorCloseButtonTimer > 0
                   ? 'bg-cyan-400 text-slate-950 border-cyan-100'
@@ -554,7 +554,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
               aria-label="Alarma interior de cabina"
               title="Alarma interior (Puerto 17h bit 3)"
               className={`${
-                large ? 'h-6' : 'h-[clamp(14px,1.9vh,18px)]'
+                large ? 'h-6' : 'h-[clamp(12px,6.8cqh,20px)]'
               } rounded border flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.cabinAlarmButton || state.alarmActive
                   ? 'bg-amber-400 text-slate-950 border-amber-100 animate-pulse'
@@ -569,7 +569,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
               aria-label="Parada de emergencia STOP en cabina"
               title="Parada de emergencia STOP en cabina (Puerto 17h bit 0)"
               className={`${
-                large ? 'h-6' : 'h-[clamp(14px,1.9vh,18px)]'
+                large ? 'h-6' : 'h-[clamp(12px,6.8cqh,20px)]'
               } rounded border flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.faults.emergencyStop
                   ? 'bg-rose-600 text-white border-rose-200 shadow-[0_0_8px_rgba(244,63,94,1)] animate-pulse'
