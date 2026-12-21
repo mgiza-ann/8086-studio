@@ -442,15 +442,17 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
           </button>
         </div>
 
-        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL */}
+        {/* EMBEDDED BRUSHED-STEEL 3D CAR OPERATING PANEL (COP) ON RIGHT FRONT WALL (Chest-height, realistic compact spacing) */}
         <div
-          className="absolute z-30 rounded-md border-2 border-slate-400/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),2px_5px_12px_rgba(0,0,0,0.45)] flex flex-col items-center justify-between overflow-hidden"
+          className="absolute z-30 rounded-md border-2 border-slate-400/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),2px_5px_12px_rgba(0,0,0,0.45)] flex flex-col items-center overflow-hidden"
           style={{
-            left: large ? '67.2%' : '66.5%',
-            width: large ? '19.5%' : '20.8%',
-            top: large ? '16%' : '10%',
-            bottom: large ? '16%' : '13%',
-            padding: large ? '9px 7px' : '4px 4px',
+            left: large ? '68%' : '67.6%',
+            width: large ? '18.5%' : '19.2%',
+            top: '48%',
+            transform: 'translateY(-50%)',
+            maxHeight: '82%',
+            padding: large ? '9px 8px' : '5px 5px',
+            gap: large ? '8px' : '5px',
             background: 'linear-gradient(165deg, #f1f5f9 0%, #cbd5e1 48%, #94a3b8 100%)',
           }}
         >
@@ -461,7 +463,7 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
                 <span className="text-[9px] text-emerald-400 font-bold">{dirSymbol}</span>
               )}
               <span
-                className={`font-mono ${large ? 'text-lg' : 'text-[clamp(11px,1.6vh,15px)]'} font-black leading-none ${
+                className={`font-mono ${large ? 'text-lg' : 'text-[clamp(11px,1.5vh,14px)]'} font-black leading-none ${
                   !state.powerOk
                     ? 'text-slate-700'
                     : state.displayFault || state.displayOverload
@@ -481,56 +483,52 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
 
           {/* 2-Column 3D Embossed Metallic Round Floor Buttons (P4, P3, P2, P1, PB -> Port 10h) */}
           <div
-            className={`w-full flex-1 min-h-0 flex items-center justify-center`}
+            className={`grid grid-cols-2 place-items-center shrink-0 ${
+              large ? 'gap-2' : 'gap-x-1.5 gap-y-1'
+            }`}
           >
-            <div
-              className={`grid grid-cols-2 place-items-center ${
-                large ? 'gap-2' : 'gap-x-1.5 gap-y-[clamp(2px,0.45vh,5px)]'
-              }`}
-            >
-              {CABIN_BUTTON_FLOORS.map(floor => {
-                const isSelected = (state.cabinButtonsMask & (1 << floor)) !== 0;
-                const isHere = currentCabinFloor === floor;
-                return (
-                  <button
-                    key={floor}
-                    type="button"
-                    onClick={() => onPressCabinButton(floor)}
-                    title={`Ir a ${formatFloorName(floor)} (Puerto 10h bit ${floor})`}
-                    className={`${
-                      large
-                        ? 'w-8 h-8 text-[11px] border-2'
-                        : 'w-[clamp(18px,2.6vh,24px)] h-[clamp(18px,2.6vh,24px)] text-[clamp(7.5px,1vh,9.5px)] border-[1.5px]'
-                    } rounded-full font-mono font-black flex items-center justify-center leading-none transition-all active:scale-90 ${
-                      floor === 0 ? 'col-span-2 mx-auto' : ''
-                    } ${
-                      isSelected
-                        ? 'bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_8px_rgba(52,211,153,0.95),inset_0_1px_2px_rgba(255,255,255,0.9)]'
-                        : isHere
-                          ? 'bg-gradient-to-b from-white to-slate-300 text-slate-900 border-emerald-500 shadow-[0_1px_3px_rgba(0,0,0,0.35)]'
-                          : 'bg-gradient-to-b from-white via-slate-200 to-slate-400 text-slate-900 border-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.35)] hover:from-white'
-                    }`}
-                  >
-                    {formatFloorName(floor)}
-                  </button>
-                );
-              })}
-            </div>
+            {CABIN_BUTTON_FLOORS.map(floor => {
+              const isSelected = (state.cabinButtonsMask & (1 << floor)) !== 0;
+              const isHere = currentCabinFloor === floor;
+              return (
+                <button
+                  key={floor}
+                  type="button"
+                  onClick={() => onPressCabinButton(floor)}
+                  title={`Ir a ${formatFloorName(floor)} (Puerto 10h bit ${floor})`}
+                  className={`${
+                    large
+                      ? 'w-8 h-8 text-[11px] border-2'
+                      : 'w-[clamp(19px,2.5vh,24px)] h-[clamp(19px,2.5vh,24px)] text-[clamp(7.5px,1vh,9.5px)] border-[1.5px]'
+                  } rounded-full font-mono font-black flex items-center justify-center leading-none transition-all active:scale-90 ${
+                    floor === 0 ? 'col-span-2 mx-auto' : ''
+                  } ${
+                    isSelected
+                      ? 'bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_0_8px_rgba(52,211,153,0.95),inset_0_1px_2px_rgba(255,255,255,0.9)]'
+                      : isHere
+                        ? 'bg-gradient-to-b from-white to-slate-300 text-slate-900 border-emerald-500 shadow-[0_1px_3px_rgba(0,0,0,0.35)]'
+                        : 'bg-gradient-to-b from-white via-slate-200 to-slate-400 text-slate-900 border-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.35)] hover:from-white'
+                  }`}
+                >
+                  {formatFloorName(floor)}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Bottom Service Controls strictly aligned inside the COP bezel: Open, Close, Alarm, STOP */}
-          <div className="w-full grid grid-cols-2 gap-0.5 pt-1 border-t border-slate-500/35 shrink-0">
+          {/* Service Controls positioned right beneath PB inside the stainless-steel plate */}
+          <div className="w-full grid grid-cols-2 gap-1 pt-1 border-t border-slate-500/35 shrink-0">
             <button
               type="button"
               onClick={onPressDoorOpen}
               aria-label="Abrir puertas de cabina"
               title="Abrir puertas (Puerto 1Ah bit 0)"
               className={`${
-                large ? 'h-6 text-[9px]' : 'h-[clamp(13px,1.9vh,18px)] text-[7.5px]'
-              } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 ${
+                large ? 'h-6 text-[9px]' : 'h-[clamp(14px,1.9vh,18px)] text-[8px]'
+              } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.doorOpenButtonTimer > 0
                   ? 'bg-cyan-400 text-slate-950 border-cyan-100'
-                  : 'bg-slate-200 hover:bg-white text-slate-900 border-slate-500'
+                  : 'bg-gradient-to-b from-white to-slate-300 hover:from-white text-slate-900 border-slate-500'
               }`}
             >
               ◄►
@@ -541,11 +539,11 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
               aria-label="Cerrar puertas de cabina"
               title="Cerrar puertas (Puerto 1Ah bit 1)"
               className={`${
-                large ? 'h-6 text-[9px]' : 'h-[clamp(13px,1.9vh,18px)] text-[7.5px]'
-              } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 ${
+                large ? 'h-6 text-[9px]' : 'h-[clamp(14px,1.9vh,18px)] text-[8px]'
+              } rounded border font-black leading-none flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.doorCloseButtonTimer > 0
                   ? 'bg-cyan-400 text-slate-950 border-cyan-100'
-                  : 'bg-slate-200 hover:bg-white text-slate-900 border-slate-500'
+                  : 'bg-gradient-to-b from-white to-slate-300 hover:from-white text-slate-900 border-slate-500'
               }`}
             >
               ►◄
@@ -556,11 +554,11 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
               aria-label="Alarma interior de cabina"
               title="Alarma interior (Puerto 17h bit 3)"
               className={`${
-                large ? 'h-6' : 'h-[clamp(13px,1.9vh,18px)]'
-              } rounded border flex items-center justify-center transition-all active:scale-90 ${
+                large ? 'h-6' : 'h-[clamp(14px,1.9vh,18px)]'
+              } rounded border flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.cabinAlarmButton || state.alarmActive
                   ? 'bg-amber-400 text-slate-950 border-amber-100 animate-pulse'
-                  : 'bg-amber-500/85 hover:bg-amber-400 text-slate-950 border-amber-800'
+                  : 'bg-amber-500/90 hover:bg-amber-400 text-slate-950 border-amber-800'
               }`}
             >
               <Bell className={large ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5'} />
@@ -571,8 +569,8 @@ export const PassengerPerspectiveView: React.FC<PassengerPerspectiveViewProps> =
               aria-label="Parada de emergencia STOP en cabina"
               title="Parada de emergencia STOP en cabina (Puerto 17h bit 0)"
               className={`${
-                large ? 'h-6' : 'h-[clamp(13px,1.9vh,18px)]'
-              } rounded border flex items-center justify-center transition-all active:scale-90 ${
+                large ? 'h-6' : 'h-[clamp(14px,1.9vh,18px)]'
+              } rounded border flex items-center justify-center transition-all active:scale-90 shadow-sm ${
                 state.faults.emergencyStop
                   ? 'bg-rose-600 text-white border-rose-200 shadow-[0_0_8px_rgba(244,63,94,1)] animate-pulse'
                   : 'bg-rose-600/90 hover:bg-rose-500 text-white border-rose-900'
